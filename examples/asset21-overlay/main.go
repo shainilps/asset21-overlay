@@ -12,6 +12,7 @@ import (
 	"github.com/bsv-blockchain/go-overlay-services/pkg/core/engine"
 	"github.com/bsv-blockchain/go-sdk/chainhash"
 	"github.com/bsv-blockchain/go-sdk/transaction"
+	"github.com/bsv-blockchain/go-overlay-services/pkg/storage/mongodb" // Import MongoStorage
 )
 
 // Asset21Config holds configuration for a specific Asset21 token symbol.
@@ -26,9 +27,29 @@ type Asset21Config struct {
 func main() {
 	log.Println("Starting Asset21 Overlay Service Example...")
 
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// --- MongoDB Setup ---
+	mongoURI := os.Getenv("MONGO_URI")
+	if mongoURI == "" {
+		mongoURI = "mongodb://localhost:27017" // Default to local Docker
+	}
+	
+	mongoStorage, err := mongodb.NewMongoStorage(ctx, mongoURI)
+	if err != nil {
+		log.Fatalf("Failed to initialize MongoDB storage: %v", err)
+	}
+	defer func() {
+		if err := mongoStorage.Close(ctx); err != nil {
+			log.Printf("Error closing MongoDB connection: %v\n", err)
+		} else {
+			log.Println("MongoDB connection closed.")
+		}
+	}()
+	log.Println("MongoDB storage initialized and connected.")
+
 	// --- 1. Define Asset21 Token Configurations ---
-	// In a real application, this would come from a config file, database, etc.
-	// We use the example provided by the user.
 	asset21Tokens := map[string]Asset21Config{
 		"T2056": {
 			ApproverPubKeyHex: "034ddd5b89fd8b87ff1152a353dbe7ae79ab0320de63c1228d9558af00e115107e",
@@ -37,23 +58,13 @@ func main() {
 			ExpectedSymbol:    "T2056",
 			ExpectedTokenID:   "8668cb38ec83847b7d04694aac32b126dfdc450416a3e3c8e5c7f271e2092a9c_0",
 		},
-		// Add more asset21 symbols here as needed
-		// "MYTOKEN": {
-		// 	ApproverPubKeyHex: "...",
-		// 	ExpectedProtocol:  "asset-21",
-		// 	ExpectedOperation: "mint",
-		// 	ExpectedSymbol:    "MYTOKEN",
-		// 	ExpectedTokenID:   "...",
-		// },
 	}
 
 	// --- 2. Initialize the Engine Configuration ---
 	engineCfg := engine.Engine{
-		// Storage: must be provided by a concrete implementation (e.g., in-memory, database)
-		// For this example, we'll use a dummy in-memory storage.
-		Storage:      &mockStorage{}, // Placeholder for a real storage implementation
-		ChainTracker: &mockChainTracker{}, // Placeholder for a real chain tracker
-		Managers:     make(map[string]engine.TopicManager), // Initialize Managers map
+		Storage:      mongoStorage,      // Use MongoStorage
+		ChainTracker: &mockChainTracker{}, // Keep mock chain tracker for now
+		Managers:     make(map[string]engine.TopicManager),
 	}
 
 	// --- 3. Dynamically Register Asset21 Topic Managers for Each Symbol ---
@@ -65,7 +76,7 @@ func main() {
 			config.ExpectedSymbol,
 			config.ExpectedTokenID,
 		)
-		engineCfg.Managers[symbol] = atm // Register under the symbol name as the topic
+		engineCfg.Managers[symbol] = atm
 		log.Printf("Registered Asset21 Topic Manager for symbol: %s\n", symbol)
 	}
 
@@ -80,21 +91,11 @@ func main() {
 		log.Println("No topic managers registered.")
 	}
 	for name, meta := range managers {
-		log.Printf("Topic: %s, Name: %s, Description: %s, Version: %s\n", name, meta.Description, meta.Version)
+		log.Printf("Topic: %s, Name: %s, Description: %s, Version: %s\n", name, meta.Name, meta.Description, meta.Version)
 	}
 
 	// --- Dummy Transaction Submission Example (conceptual) ---
-	// This part is conceptual as we don't have a live transaction or BEEF.
-	// You would typically:
-	// 1. Get a transaction's BEEF data.
-	// 2. Identify the relevant topic (symbol) from the transaction's outputs (e.g., by parsing its inscription).
-	// 3. Construct an overlay.TaggedBEEF with the correct topic(s).
-	// 4. Call eng.Submit().
-
-	// Example: Try to submit a dummy transaction for "T2056"
-	dummyTxBeef := []byte("dummy_beef_data_for_T2056") // Replace with actual BEEF
-	// In a real scenario, you would parse the transaction inside dummyTxBeef to find its symbol.
-	// For this example, we assume we want to submit for "T2056"
+	dummyTxBeef := []byte("dummy_beef_data_for_T2056") 
 	targetTopic := "T2056"
 
 	if _, ok := eng.Managers[targetTopic]; ok {
@@ -105,7 +106,7 @@ func main() {
 		}, engine.SubmitModeCurrent, nil)
 
 		if err != nil {
-			log.Printf("Dummy submission for %s failed (expected due to dummy data): %v\n", targetTopic, err)
+			log.Printf("Dummy submission for %s failed (expected due to dummy data and mock ChainTracker): %v\n", targetTopic, err)
 		} else {
 			log.Printf("Dummy submission for %s succeeded (unexpected with dummy data)\n", targetTopic)
 		}
@@ -116,46 +117,7 @@ func main() {
 	log.Println("\nAsset21 Overlay Service Example Finished.")
 }
 
-// --- Mock Implementations for demonstration purposes ---
-
-// mockStorage implements the engine.Storage interface with basic in-memory functionality.
-// This is NOT a production-ready storage.
-type mockStorage struct{}
-
-func (m *mockStorage) InsertOutput(ctx context.Context, utxo *engine.Output) error {
-	log.Printf("MockStorage: Inserted output for TxID %s, Index %d, Topic %s. Asset21: %v\n", utxo.Outpoint.Txid.String(), utxo.Outpoint.Index, utxo.Topic, utxo.Asset21Inscription != nil)
-	return nil
-}
-func (m *mockStorage) FindOutput(ctx context.Context, outpoint *transaction.Outpoint, topic *string, spent *bool, includeBEEF bool) (*engine.Output, error) {
-	return nil, engine.ErrNotFound // Always not found for this mock
-}
-func (m *mockStorage) FindOutputs(ctx context.Context, outpoints []*transaction.Outpoint, topic string, spent *bool, includeBEEF bool) ([]*engine.Output, error) {
-	return nil, nil
-}
-func (m *mockStorage) FindOutputsForTransaction(ctx context.Context, txid *chainhash.Hash, includeBEEF bool) ([]*engine.Output, error) {
-	return nil, nil
-}
-func (m *mockStorage) FindUTXOsForTopic(ctx context.Context, topic string, since float64, limit uint32, includeBEEF bool) ([]*engine.Output, error) {
-	return nil, nil
-}
-func (m *mockStorage) DeleteOutput(ctx context.Context, outpoint *transaction.Outpoint, topic string) error { return nil }
-func (m *mockStorage) MarkUTXOsAsSpent(ctx context.Context, outpoints []*transaction.Outpoint, topic string, spendTxid *chainhash.Hash) error {
-	log.Printf("MockStorage: Marked %d UTXOs as spent for topic %s by TxID %s\n", len(outpoints), topic, spendTxid.String())
-	return nil
-}
-func (m *mockStorage) UpdateConsumedBy(ctx context.Context, outpoint *transaction.Outpoint, topic string, consumedBy []*transaction.Outpoint) error {
-	return nil
-}
-func (m *mockStorage) UpdateTransactionBEEF(ctx context.Context, txid *chainhash.Hash, beef []byte) error { return nil }
-func (m *mockStorage) UpdateOutputBlockHeight(ctx context.Context, outpoint *transaction.Outpoint, topic string, blockHeight uint32, blockIndex uint64, ancillaryBeef []byte) error {
-	return nil
-}
-func (m *mockStorage) InsertAppliedTransaction(ctx context.Context, tx *overlay.AppliedTransaction) error { return nil }
-func (m *mockStorage) DoesAppliedTransactionExist(ctx context.Context, tx *overlay.AppliedTransaction) (bool, error) {
-	return false, nil
-}
-func (m *mockStorage) UpdateLastInteraction(ctx context.Context, host, topic string, since float64) error { return nil }
-func (m *mockStorage) GetLastInteraction(ctx context.Context, host, topic string) (float64, error) { return 0, nil }
+// --- Mock Implementations for demonstration purposes (mockChainTracker remains) ---
 
 // mockChainTracker implements the chaintracker.ChainTracker interface.
 type mockChainTracker struct{}
