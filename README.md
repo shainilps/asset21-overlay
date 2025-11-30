@@ -26,7 +26,7 @@
     </td>
     <td align="left">
        <a href="https://goreportcard.com/report/github.com/bsv-blockchain/go-overlay-services"><img src="https://goreportcard.com/badge/github.com/bsv-blockchain/go-overlay-services?style=flat-square" alt="Go Report"></a>
-       <a href="https://codecov.io/gh/bsv-blockchain/go-overlay-services"><img src="https://codecov.io/gh/bsv-blockchain/go-overlay-services/branch/main/graph/badge.svg?style=flat-square" alt="Coverage"></a>
+       <a href="https://codecov.io/gh/bsv-blockchain/go-overlay-services/branch/main/graph/badge.svg?style=flat-square" alt="Coverage"></a>
     </td>
   </tr>
 
@@ -148,6 +148,39 @@
 
 <br>
 
+### Asset21 Token Support
+
+- **Extensible Token Protocol Integration**
+  Introduces native support for the Asset21 token protocol, allowing the engine to recognize, parse, and validate Asset21 tokens within transaction outputs.
+- **Dynamic Topic Management**
+  Enables the dynamic registration and management of Asset21 tokens where each unique token symbol (e.g., "T2056") functions as a distinct topic within the overlay network.
+- **MongoDB Persistence**
+  Provides a concrete implementation of `engine.Storage` using MongoDB, allowing for persistent storage and retrieval of Asset21 UTXOs and their associated inscription data.
+
+<br>
+
+## 🧠 How the Overlay Services Engine Works
+
+The `go-overlay-services` project provides a robust framework for building applications that interact with Bitcoin SV Overlay Services. At its core is the `engine.Engine`, which orchestrates the processing of blockchain transactions for various "topics".
+
+**Key Concepts:**
+
+-   **Topics:** These represent distinct types of assets, data, or protocols within the overlay network. For instance, a particular Asset21 token (`T2056`) can be a topic. The engine can manage multiple topics simultaneously.
+-   **Topic Managers (`engine.TopicManager`):** For each registered topic, a dedicated `TopicManager` is responsible for defining the rules governing that topic. This includes:
+    *   **Identifying Admissible Outputs:** Determining which transaction outputs are valid for a given topic (e.g., parsing and validating Asset21 inscriptions).
+    *   **Identifying Needed Inputs:** Specifying any external inputs or proofs required for transactions related to the topic.
+-   **Storage (`engine.Storage`):** The engine relies on a pluggable storage mechanism to persist the state of UTXOs (Unspent Transaction Outputs) for each topic. This includes tracking admitted outputs, spent outputs, and any associated metadata (like Asset21 inscriptions). Our example uses MongoDB for this.
+-   **Transaction Submission (`engine.Submit`):** When a transaction (in BEEF format) is submitted to the engine, it's processed through the following high-level steps:
+    1.  **Topic Identification:** The transaction is tagged with one or more relevant topics.
+    2.  **SPV Verification (Optional/External):** The transaction can undergo Simplified Payment Verification using a `ChainTracker` to confirm its validity on the blockchain (note: in the example, this is mocked).
+    3.  **Topic Manager Admittance:** For each relevant topic, the corresponding `TopicManager` is invoked to identify which outputs in the transaction are "admissible" (valid and relevant) for that topic.
+    4.  **State Update:** Admitted outputs are recorded in the `Storage` layer, and spent inputs are marked accordingly. This updates the UTXO set for each topic.
+    5.  **Propagation (Optional):** The engine can propagate the transaction to other overlay nodes.
+
+By registering custom `TopicManager` implementations, the `go-overlay-services` engine can be extended to support virtually any overlay protocol or asset type, such as the Asset21 protocol implemented in this project.
+
+<br>
+
 ## 📦 Installation
 
 **go-overlay-services** requires a [supported release of Go](https://golang.org/doc/devel/release.html#policy).
@@ -180,6 +213,42 @@
    ```
 
 The server will start on `http://localhost:3000` by default (or the port specified in your config).
+
+<br>
+
+### Running the Asset21 Overlay Example with MongoDB
+
+This example demonstrates the integration of the Asset21 token protocol with a MongoDB backend for persistence.
+
+1.  **Ensure Docker is Running:**
+    Confirm that Docker is installed and actively running on your system.
+
+2.  **Start MongoDB Container:**
+    Pull and run the `mongo:latest` Docker image. This will create a MongoDB instance named `asset21-mongodb` accessible on `localhost:27017`.
+
+    ```bash
+    docker pull mongo:latest
+    docker run --name asset21-mongodb -p 27017:27017 -d --rm mongo:latest
+    ```
+    You can verify the container status using `docker ps`.
+
+3.  **Navigate to the Example Directory:**
+    ```bash
+    cd examples/asset21-overlay
+    ```
+
+4.  **Run the Example Application:**
+    Execute the `main.go` application from the project root. It will automatically connect to your running MongoDB container.
+
+    ```bash
+    go run examples/asset21-overlay/main.go
+    ```
+    The application will log its startup, MongoDB connection status, dynamic registration of the `T2056` Asset21 token topic, and a conceptual transaction submission. Note that the transaction submission will likely fail due to using dummy data and a mocked blockchain `ChainTracker`, but the MongoDB persistence logic will be active.
+
+5.  **Inspect MongoDB (Optional):**
+    You can connect to your MongoDB container (e.g., using `mongosh` or a GUI tool like MongoDB Compass) to verify that data related to the Asset21 example is being stored in the `asset21_overlay` database.
+
+Refer to `examples/asset21-overlay/README.md` for more specific details about this example.
 
 <br>
 
@@ -315,6 +384,7 @@ Formalizing these processes ensures:
 </details>
 
 <details>
+<summary>
 <summary><strong><code>Repository Features</code></strong></summary>
 <br/>
 
@@ -328,7 +398,7 @@ Formalizing these processes ensures:
 * **Relentless Dependency & Vulnerability Scans** via [Dependabot](https://dependabot.com), [Nancy](https://github.com/sonatype-nexus-community/nancy) and [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck).
 * **Security Posture by Default** with [CodeQL](https://docs.github.com/en/github/finding-security-vulnerabilities-and-errors-in-your-code/about-code-scanning), [OpenSSF Scorecard](https://openssf.org) and secret‑leak detection via [gitleaks](https://github.com/gitleaks/gitleaks).
 * **Automatic Syndication** to [pkg.go.dev](https://pkg.go.dev/) on every release for instant godoc visibility.
-* **Polished Community Experience** using rich templates for [Issues & PRs](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository).
+* **Polished Community Experience** using rich templates for [Issues & PRs](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-template s-for-your-repository).
 * **All the Right Meta Files** (`LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `SECURITY.md`) pre‑filled and ready.
 * **Code Ownership** clarified through a [CODEOWNERS](.github/CODEOWNERS) file, keeping reviews fast and focused.
 * **Zero‑Noise Dev Environments** with tuned editor settings (`.editorconfig`) plus curated *ignore* files for [VS Code](.editorconfig), [Docker](.dockerignore), and [Git](.gitignore).
@@ -487,10 +557,6 @@ Edit `AGENTS.md` first when adjusting these policies, and keep the other files i
 
 ## 🤝 Contributing
 View the [contributing guidelines](.github/CONTRIBUTING.md) and please follow the [code of conduct](.github/CODE_OF_CONDUCT.md).
-
-### How can I help?
-All kinds of contributions are welcome :raised_hands:!
-The most basic way to show your support is to star :star2: the project, or to raise issues :speech_balloon:.
 
 [![Stars](https://img.shields.io/github/stars/bsv-blockchain/go-overlay-services?label=Please%20like%20us&style=social&v=1)](https://github.com/bsv-blockchain/go-overlay-services/stargazers)
 
