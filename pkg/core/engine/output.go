@@ -4,6 +4,7 @@ import (
 	"github.com/bsv-blockchain/go-sdk/chainhash"
 	"github.com/bsv-blockchain/go-sdk/script"
 	"github.com/bsv-blockchain/go-sdk/transaction"
+	"github.com/bsv-blockchain/go-overlay-services/pkg/core/gasp"
 )
 
 // Output represents a transaction output with its metadata, history, and BEEF data.
@@ -21,4 +22,6 @@ type Output struct {
 	Beef            []byte
 	AncillaryTxids  []*chainhash.Hash
 	AncillaryBeef   []byte
+	// Asset21Inscription stores the parsed Asset21 inscription data if this output is an Asset21 UTXO.
+	Asset21Inscription *gasp.Asset21Inscription
 }

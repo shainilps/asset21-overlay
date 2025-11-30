@@ -354,6 +354,17 @@ func (e *Engine) Submit(ctx context.Context, taggedBEEF overlay.TaggedBEEF, mode
 				AncillaryTxids:  admit.AncillaryTxids,
 				AncillaryBeef:   ancillaryBeefs[topic],
 			}
+
+			// If the topic is asset21, parse the inscription and populate the Asset21Inscription field
+			if topic == "asset21" {
+				asset21UTXO, err := ParseAsset21Output(tx, vout)
+				if err != nil {
+					slog.Error("failed to parse Asset21 output for 'asset21' topic", "txid", txid, "output_index", vout, "error", err)
+				} else if asset21UTXO != nil {
+					output.Asset21Inscription = &asset21UTXO.Inscription
+				}
+			}
+
 			if tx.MerklePath != nil {
 				output.BlockHeight = tx.MerklePath.BlockHeight
 				for _, leaf := range tx.MerklePath.Path[0] {
