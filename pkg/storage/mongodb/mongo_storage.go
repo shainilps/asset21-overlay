@@ -43,9 +43,9 @@ func toMongoOutpoint(op *transaction.Outpoint) MongoOutpoint {
 
 // fromMongoOutpoint converts a MongoOutpoint to transaction.Outpoint.
 func fromMongoOutpoint(mop MongoOutpoint) *transaction.Outpoint {
-	txid, _ := chainhash.NewHash(mop.Txid)
+	txid, _ := chainhash.NewHash(mop.Txid) // txid is *chainhash.Hash
 	return &transaction.Outpoint{
-		Txid: txid,
+		Txid:  *txid, // Dereference the pointer here
 		Index: mop.Index,
 	}
 }
