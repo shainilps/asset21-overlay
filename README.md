@@ -1,6 +1,6 @@
-# 🌐 Asset21 Overlay Service Project
+# 🌐 Asset21 Overlay Service
 
-This project implements an **Asset21 Overlay Service**, enabling the recognition, validation, and management of **Asset21 tokens** on the Bitcoin SV blockchain. It provides a foundational framework built upon `go-overlay-services` with integrated MongoDB persistence.
+This project is a fork of the general `go-overlay-services` framework, extended with specific support for **Asset21 tokens** on the Bitcoin SV blockchain. It adds Asset21 token recognition, validation, and management capabilities while leveraging the core overlay service infrastructure.
 
 <br/>
 
@@ -24,30 +24,31 @@ By focusing on Asset21, this project demonstrates a concrete application of over
 
 <br/>
 
-## ✨ Features
+## ✨ Asset21-Specific Features
 
 -   **Native Asset21 Token Support:** Full recognition, parsing, and validation of Asset21 token inscriptions.
 -   **Dynamic Token Topic Management:** Each unique Asset21 token symbol is managed as a distinct topic, allowing for flexible support of multiple token types.
 -   **MongoDB Persistence:** Robust storage and retrieval of Asset21 UTXOs and their metadata using a MongoDB backend.
--   **Extensible Overlay Engine:** Built upon the `go-overlay-services` core, allowing for further extension with other overlay protocols.
 
 <br/>
 
-## 📦 Installation & Setup
+## 📦 Prerequisites
 
-This project requires **Go (v1.24+)** and **Docker** for running MongoDB.
+- **Go (v1.24+)**: [Download here](https://golang.org/dl/)
+- **Docker**: For running MongoDB locally [Install Docker](https://docs.docker.com/get-docker/)
+
+## 📦 Installation & Setup
 
 1.  **Clone the repository:**
     ```bash
-    git clone https://github.com/bsv-blockchain/go-overlay-services.git # Assuming this is still the repo name
-    cd go-overlay-services # Or whatever your project directory is now named
+    git clone https://github.com/shainilps/asset21-overlay.git
+    cd go-overlay-services
     ```
 
 2.  **Start MongoDB using Docker:**
     Ensure Docker is installed and running. This command will pull the MongoDB image and start a container named `asset21-mongodb` accessible on `localhost:27017`.
 
     ```bash
-    docker pull mongo:latest
     docker run --name asset21-mongodb -p 27017:27017 -d --rm mongo:latest
     ```
     Verify the container is running with `docker ps`.
@@ -56,18 +57,38 @@ This project requires **Go (v1.24+)** and **Docker** for running MongoDB.
     From the project root:
     ```bash
     go mod tidy
-    go mod download
     ```
 
 <br/>
 
-## ▶️ How to Run the Asset21 Overlay Service
+## 🚀 Quick Start
 
-Once the setup is complete, you can run the Asset21 service:
+1. **Clone and Setup:**
+   ```bash
+   git clone https://github.com/bsv-blockchain/go-overlay-services.git
+   cd go-overlay-services
+   ```
 
-```bash
-go run main.go
-```
+2. **Start MongoDB:**
+   ```bash
+   docker run --name asset21-mongodb -p 27017:27017 -d --rm mongo:latest
+   ```
+
+3. **Install Dependencies:**
+   ```bash
+   go mod tidy
+   ```
+
+4. **Run Tests (Recommended):**
+   ```bash
+   go test ./... -failfast -vet=all -count=1
+   ```
+   All tests should pass, confirming the project is working correctly.
+
+5. **Run the Service:**
+   ```bash
+   go run main.go
+   ```
 
 **Expected Output:**
 
@@ -103,6 +124,105 @@ The `main.go` file contains a hardcoded `asset21Tokens` map where you can define
 ```
 
 <br/>
+
+## 🌐 API Usage
+
+The service provides HTTP API endpoints for interacting with the overlay services. The server runs on `http://localhost:3000` by default.
+
+### Authentication
+
+Admin endpoints require a Bearer token. The default token is configured in `app-config.yaml` as `super-secret-admin-token`. Update this value in production.
+
+To include the token in requests:
+```bash
+-H "Authorization: Bearer super-secret-admin-token"
+```
+
+### Non-Admin Endpoints
+
+#### List Lookup Service Providers
+```bash
+curl http://localhost:3000/api/v1/listLookupServiceProviders
+```
+
+#### Get Documentation for Lookup Service Provider
+```bash
+curl "http://localhost:3000/api/v1/getDocumentationForLookupServiceProvider?lookupService=example"
+```
+
+#### Get Documentation for Topic Manager
+```bash
+curl "http://localhost:3000/api/v1/getDocumentationForTopicManager?topicManager=example"
+```
+
+#### Submit Transaction
+```bash
+curl -X POST http://localhost:3000/api/v1/submit \
+  -H "x-topics: example1, example2" \
+  -H "Content-Type: application/octet-stream" \
+  --data-binary @transaction.beef
+```
+
+#### Request Foreign GASP Node
+```bash
+curl -X POST http://localhost:3000/api/v1/requestForeignGASPNode \
+  -H "Content-Type: application/json" \
+  -H "X-BSV-Topic: your-topic" \
+  -d '{
+    "graphID": "0000000000000000000000000000000000000000000000000000000000000000.1",
+    "txID": "0000000000000000000000000000000000000000000000000000000000000000",
+    "outputIndex": 0
+  }'
+```
+
+#### Request Sync Response
+```bash
+curl -X POST "http://localhost:3000/api/v1/requestSyncResponse?topic=example" \
+  -H "Content-Type: application/json" \
+  -H "X-BSV-Topic: your-topic" \
+  -d '{
+    "version": 1,
+    "since": 1
+  }'
+```
+
+#### Lookup
+```bash
+curl -X POST http://localhost:3000/api/v1/lookup \
+  -H "Content-Type: application/json" \
+  -d '{
+    "service": "example",
+    "query": "query"
+  }'
+```
+
+### Admin Endpoints
+
+#### Sync Advertisements
+```bash
+curl -X POST http://localhost:3000/api/v1/admin/syncAdvertisements \
+  -H "Authorization: Bearer super-secret-admin-token"
+```
+
+#### Start GASP Sync
+```bash
+curl -X POST http://localhost:3000/api/v1/admin/startGASPSync \
+  -H "Authorization: Bearer super-secret-admin-token"
+```
+
+#### ARC Ingest
+```bash
+curl -X POST http://localhost:3000/api/v1/arc-ingest \
+  -H "Authorization: Bearer super-secret-admin-token" \
+  --data-binary @data.arc
+```
+
+### Notes on Current Implementation
+
+- Some endpoints may return internal errors if not fully implemented (e.g., documentation endpoints, submit endpoint).
+- Certain POST endpoints require the `X-BSV-Topic` header.
+- The `arc-ingest` endpoint is not supported in the current configuration.
+- For transaction submission, use BEEF format data.
 
 ## 📚 Further Development
 

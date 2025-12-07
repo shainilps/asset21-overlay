@@ -5,10 +5,9 @@ import (
 	"log"
 	"os"
 
-	"github.com/bsv-blockchain/go-sdk/overlay"
-	// No chaintracker, chainhash, or transaction imports needed anymore
 	"github.com/bsv-blockchain/go-overlay-services/pkg/core/engine"
-	"github.com/bsv-blockchain/go-overlay-services/pkg/storage/mongodb" // Import MongoStorage
+	"github.com/bsv-blockchain/go-overlay-services/pkg/server"
+	"github.com/bsv-blockchain/go-overlay-services/pkg/storage/mongodb"
 )
 
 // Asset21Config holds configuration for a specific Asset21 token symbol.
@@ -21,12 +20,11 @@ type Asset21Config struct {
 }
 
 func main() {
-	log.Println("Starting Asset21 Overlay Service Example...")
+	log.Println("Starting Asset21 Overlay Service...")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// --- MongoDB Setup ---
 	mongoURI := os.Getenv("MONGO_URI")
 	if mongoURI == "" {
 		mongoURI = "mongodb://localhost:27017" // Default to local Docker
@@ -45,7 +43,6 @@ func main() {
 	}()
 	log.Println("MongoDB storage initialized and connected.")
 
-	// --- 1. Define Asset21 Token Configurations ---
 	asset21Tokens := map[string]Asset21Config{
 		"T2056": {
 			ApproverPubKeyHex: "034ddd5b89fd8b87ff1152a353dbe7ae79ab0320de63c1228d9558af00e115107e",
@@ -56,14 +53,17 @@ func main() {
 		},
 	}
 
-	// --- 2. Initialize the Engine Configuration ---
+	asset21LookupService := engine.NewAsset21LookupService(mongoStorage)
+
 	engineCfg := engine.Engine{
-		Storage:      mongoStorage,                         // Use MongoStorage
-		ChainTracker: nil,                                  // Intentionally set to nil; chain verification is skipped in this example
-		Managers:     make(map[string]engine.TopicManager), // Initialize Managers map
+		Storage:      mongoStorage,
+		ChainTracker: nil,
+		Managers:     make(map[string]engine.TopicManager),
+		LookupServices: map[string]engine.LookupService{
+			"asset21": asset21LookupService,
+		},
 	}
 
-	// --- 3. Dynamically Register Asset21 Topic Managers for Each Symbol ---
 	for symbol, config := range asset21Tokens {
 
 		atm := engine.NewAsset21TopicManager(
@@ -73,15 +73,13 @@ func main() {
 			config.ExpectedSymbol,
 			config.ExpectedTokenID,
 		)
-		engineCfg.Managers[symbol] = atm // Register under the symbol name as the topic
+		engineCfg.Managers[symbol] = atm
 		log.Printf("Registered Asset21 Topic Manager for symbol: %s\n", symbol)
 	}
 
-	// --- 4. Create the Engine Instance ---
 	eng := engine.NewEngine(engineCfg)
 	log.Println("Engine initialized.")
 
-	// --- 5. Demonstrate Usage (e.g., List Topic Managers) ---
 	log.Println("\n--- Registered Topic Managers ---")
 	managers := eng.ListTopicManagers()
 	if len(managers) == 0 {
@@ -91,25 +89,19 @@ func main() {
 		log.Printf("Topic: %s, Name: %s, Description: %s, Version: %s\n", name, meta.Name, meta.Description, meta.Version)
 	}
 
-	// --- Dummy Transaction Submission Example (conceptual) ---
-	dummyTxBeef := []byte("dummy_beef_data_for_T2056")
-	targetTopic := "T2056"
-
-	if _, ok := eng.Managers[targetTopic]; ok {
-		log.Printf("\nAttempting to submit dummy transaction for topic: %s\n", targetTopic)
-		_, err := eng.Submit(context.Background(), overlay.TaggedBEEF{
-			Topics: []string{targetTopic},
-			Beef:   dummyTxBeef,
-		}, engine.SubmitModeCurrent, nil)
-
-		if err != nil {
-			log.Printf("Dummy submission for %s failed (expected due to dummy data, ChainTracker is nil): %v\n", targetTopic, err)
-		} else {
-			log.Printf("Dummy submission for %s succeeded (unexpected with dummy data)\n", targetTopic)
-		}
-	} else {
-		log.Printf("Topic %s not found for submission.\n", targetTopic)
+	log.Println("\n--- Registered Lookup Services ---")
+	lookupServices := eng.ListLookupServiceProviders()
+	if len(lookupServices) == 0 {
+		log.Println("No lookup services registered.")
+	}
+	for name, meta := range lookupServices {
+		log.Printf("Service: %s, Name: %s, Description: %s, Version: %s\n", name, meta.Name, meta.Description, meta.Version)
 	}
 
-	log.Println("\nAsset21 Overlay Service Example Finished.")
+	// Start the HTTP server
+	s := server.New(server.WithEngine(eng))
+	log.Printf("Starting server on %s\n", s.SocketAddr())
+	if err := s.ListenAndServe(ctx); err != nil {
+		log.Fatalf("Failed to start server: %v", err)
+	}
 }
