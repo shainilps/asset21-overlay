@@ -152,7 +152,7 @@ curl "http://localhost:3000/api/v1/getDocumentationForLookupServiceProvider?look
 
 #### Get Documentation for Topic Manager
 ```bash
-curl "http://localhost:3000/api/v1/getDocumentationForTopicManager?topicManager=example"
+curl "http://localhost:3000/api/v1/getDocumentationForTopicManager?topicManager=T2056"
 ```
 
 #### Submit Transaction
@@ -172,7 +172,7 @@ echo "01010101a2cbd00fd6734262dfda246a9246b1ea078554301f54d4d43875dd4ed0d8220302
 ```bash
 curl -X POST http://localhost:3000/api/v1/requestForeignGASPNode \
   -H "Content-Type: application/json" \
-  -H "X-BSV-Topic: your-topic" \
+  -H "X-BSV-Topic: T2056" \
   -d '{
     "graphID": "0000000000000000000000000000000000000000000000000000000000000000.1",
     "txID": "0000000000000000000000000000000000000000000000000000000000000000",
@@ -182,9 +182,9 @@ curl -X POST http://localhost:3000/api/v1/requestForeignGASPNode \
 
 #### Request Sync Response
 ```bash
-curl -X POST "http://localhost:3000/api/v1/requestSyncResponse?topic=example" \
+curl -X POST "http://localhost:3000/api/v1/requestSyncResponse?topic=T2056" \
   -H "Content-Type: application/json" \
-  -H "X-BSV-Topic: your-topic" \
+  -H "X-BSV-Topic: T2056" \
   -d '{
     "version": 1,
     "since": 1
