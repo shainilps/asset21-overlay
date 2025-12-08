@@ -1,5 +1,7 @@
 # 🌐 Asset21 Overlay Service
 
+🎥 **[Demo Video](demo.mp4)**
+
 This project is a fork of the general `go-overlay-services` framework, extended with specific support for **Asset21 tokens** on the Bitcoin SV blockchain. It adds Asset21 token recognition, validation, and management capabilities while leveraging the core overlay service infrastructure.
 
 <br/>
@@ -127,11 +129,13 @@ The `main.go` file contains a hardcoded `asset21Tokens` map where you can define
 
 ## 🌐 API Usage
 
-The service provides HTTP API endpoints for interacting with the overlay services. The server runs on `http://localhost:3000` by default.
+The service provides HTTP API endpoints for interacting with the overlay services. The server runs on `http://localhost:3000` by default and loads configuration from `app-config.yaml` on startup.
+
+**Note:** After making code changes, rebuild and restart the server for changes to take effect.
 
 ### Authentication
 
-Admin endpoints require a Bearer token. The default token is configured in `app-config.yaml` as `super-secret-admin-token`. Update this value in production.
+Admin endpoints require a Bearer token configured in `app-config.yaml`. The default token is `super-secret-admin-token`. Update this value in production.
 
 To include the token in requests:
 ```bash
@@ -147,7 +151,7 @@ curl http://localhost:3000/api/v1/listLookupServiceProviders
 
 #### Get Documentation for Lookup Service Provider
 ```bash
-curl "http://localhost:3000/api/v1/getDocumentationForLookupServiceProvider?lookupService=example"
+curl "http://localhost:3000/api/v1/getDocumentationForLookupServiceProvider?lookupService=asset21"
 ```
 
 #### Get Documentation for Topic Manager
@@ -174,15 +178,17 @@ curl -X POST http://localhost:3000/api/v1/requestForeignGASPNode \
   -H "Content-Type: application/json" \
   -H "X-BSV-Topic: T2056" \
   -d '{
-    "graphID": "0000000000000000000000000000000000000000000000000000000000000000.1",
-    "txID": "0000000000000000000000000000000000000000000000000000000000000000",
+    "graphID": "0322d8d04edd7538d4d4541f30548507eab146926a24dadf624273d60fd0cba2.0",
+    "txID": "0322d8d04edd7538d4d4541f30548507eab146926a24dadf624273d60fd0cba2",
     "outputIndex": 0
   }'
 ```
 
+**Note:** Use a real transaction ID from a submitted transaction for the graphID and txID fields.
+
 #### Request Sync Response
 ```bash
-curl -X POST "http://localhost:3000/api/v1/requestSyncResponse?topic=T2056" \
+curl -X POST http://localhost:3000/api/v1/requestSyncResponse \
   -H "Content-Type: application/json" \
   -H "X-BSV-Topic: T2056" \
   -d '{
@@ -198,10 +204,14 @@ curl -X POST http://localhost:3000/api/v1/lookup \
   -d '{
     "service": "asset21",
     "query": {
-      "topic": "T2056"
+      "topic": "T2056",
+      "since": 0,
+      "limit": 10
     }
   }'
 ```
+
+**Note:** The `since` parameter filters UTXOs by their timestamp score. Use `since: 0` for recent UTXOs, or `since: -1` to include all UTXOs.
 
 ### Admin Endpoints
 
@@ -223,6 +233,8 @@ curl -X POST http://localhost:3000/api/v1/arc-ingest \
   -H "Authorization: Bearer super-secret-admin-token" \
   --data-binary @data.arc
 ```
+
+**Note:** This endpoint is not currently supported by the service configuration.
 
 ### Notes on Current Implementation
 

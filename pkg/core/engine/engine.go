@@ -358,6 +358,7 @@ func (e *Engine) Submit(ctx context.Context, taggedBEEF overlay.TaggedBEEF, mode
 				Beef:            taggedBEEF.Beef,
 				AncillaryTxids:  admit.AncillaryTxids,
 				AncillaryBeef:   ancillaryBeefs[topic],
+				Score:           float64(time.Now().Unix()),
 			}
 
 			// If the topic is asset21, parse the inscription and populate the Asset21Inscription field

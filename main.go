@@ -7,6 +7,7 @@ import (
 
 	"github.com/bsv-blockchain/go-overlay-services/pkg/core/engine"
 	"github.com/bsv-blockchain/go-overlay-services/pkg/server"
+	"github.com/bsv-blockchain/go-overlay-services/pkg/server/config"
 	"github.com/bsv-blockchain/go-overlay-services/pkg/storage/mongodb"
 )
 
@@ -98,8 +99,17 @@ func main() {
 		log.Printf("Service: %s, Name: %s, Description: %s, Version: %s\n", name, meta.Name, meta.Description, meta.Version)
 	}
 
+	// Load server configuration
+	cfg, err := config.LoadFromPath("app-config.yaml", "OVERLAY")
+	if err != nil {
+		log.Fatalf("Failed to load config: %v", err)
+	}
+
 	// Start the HTTP server
-	s := server.New(server.WithEngine(eng))
+	s := server.New(
+		server.WithEngine(eng),
+		server.WithConfig(cfg),
+	)
 	log.Printf("Starting server on %s\n", s.SocketAddr())
 	if err := s.ListenAndServe(ctx); err != nil {
 		log.Fatalf("Failed to start server: %v", err)
