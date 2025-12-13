@@ -3,12 +3,12 @@ package main
 import (
 	"context"
 	"log"
-	"os"
 
 	"github.com/bsv-blockchain/go-overlay-services/pkg/core/engine"
 	"github.com/bsv-blockchain/go-overlay-services/pkg/server"
 	"github.com/bsv-blockchain/go-overlay-services/pkg/server/config"
 	"github.com/bsv-blockchain/go-overlay-services/pkg/storage/mongodb"
+	"github.com/spf13/viper"
 )
 
 // Asset21Config holds configuration for a specific Asset21 token symbol.
@@ -21,14 +21,12 @@ type Asset21Config struct {
 }
 
 func main() {
-	log.Println("Starting Asset21 Overlay Service...")
-
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	mongoURI := os.Getenv("MONGO_URI")
+	mongoURI := viper.GetString("mongo.uri")
 	if mongoURI == "" {
-		mongoURI = "mongodb://localhost:27017" // Default to local Docker
+		mongoURI = "mongodb://localhost:27017"
 	}
 
 	mongoStorage, err := mongodb.NewMongoStorage(ctx, mongoURI)
@@ -44,6 +42,7 @@ func main() {
 	}()
 	log.Println("MongoDB storage initialized and connected.")
 
+	//assetid: every topic is new assetid (created while issuing)
 	asset21Tokens := map[string]Asset21Config{
 		"T2056": {
 			ApproverPubKeyHex: "034ddd5b89fd8b87ff1152a353dbe7ae79ab0320de63c1228d9558af00e115107e",

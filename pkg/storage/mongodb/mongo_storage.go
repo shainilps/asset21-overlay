@@ -10,42 +10,39 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 
+	"github.com/bsv-blockchain/go-overlay-services/pkg/core/engine"
+	"github.com/bsv-blockchain/go-overlay-services/pkg/core/gasp"
 	"github.com/bsv-blockchain/go-sdk/chainhash"
 	"github.com/bsv-blockchain/go-sdk/overlay"
 	"github.com/bsv-blockchain/go-sdk/script"
 	"github.com/bsv-blockchain/go-sdk/transaction"
-	"github.com/bsv-blockchain/go-overlay-services/pkg/core/engine"
-	"github.com/bsv-blockchain/go-overlay-services/pkg/core/gasp"
 )
 
 const (
-	databaseName   = "asset21_overlay"
-	outputsCollection = "outputs"
+	databaseName                  = "asset21_overlay"
+	outputsCollection             = "outputs"
 	appliedTransactionsCollection = "applied_transactions"
-	lastInteractionsCollection = "last_interactions"
-	// Timeout for MongoDB operations
-	mongoTimeout = 10 * time.Second
+	lastInteractionsCollection    = "last_interactions"
+	mongoTimeout                  = 10 * time.Second
 )
 
 // MongoOutpoint represents a transaction outpoint for MongoDB storage.
 type MongoOutpoint struct {
-	Txid []byte `bson:"txid"`
+	Txid  []byte `bson:"txid"`
 	Index uint32 `bson:"index"`
 }
 
-// toMongoOutpoint converts a transaction.Outpoint to MongoOutpoint.
 func toMongoOutpoint(op *transaction.Outpoint) MongoOutpoint {
 	return MongoOutpoint{
-		Txid: op.Txid.CloneBytes(),
+		Txid:  op.Txid.CloneBytes(),
 		Index: op.Index,
 	}
 }
 
-// fromMongoOutpoint converts a MongoOutpoint to transaction.Outpoint.
 func fromMongoOutpoint(mop MongoOutpoint) *transaction.Outpoint {
 	txid, _ := chainhash.NewHash(mop.Txid) // txid is *chainhash.Hash
 	return &transaction.Outpoint{
-		Txid:  *txid, // Dereference the pointer here
+		Txid:  *txid,
 		Index: mop.Index,
 	}
 }
@@ -54,21 +51,21 @@ func fromMongoOutpoint(mop MongoOutpoint) *transaction.Outpoint {
 type MongoOutput struct {
 	// We use Outpoint.String() as the _id for unique identification,
 	// though we also store Outpoint as a sub-document for querying.
-	ID                     string           `bson:"_id,omitempty"` 
-	Outpoint               MongoOutpoint    `bson:"outpoint"`
-	Topic                  string           `bson:"topic"`
-	Script                 []byte           `bson:"script"` // Stored as raw bytes
-	Satoshis               uint64           `bson:"satoshis"`
-	Spent                  bool             `bson:"spent"`
-	OutputsConsumed        []MongoOutpoint  `bson:"outputsConsumed"`
-	ConsumedBy             []MongoOutpoint  `bson:"consumedBy"`
-	BlockHeight            uint32           `bson:"blockHeight"`
-	BlockIdx               uint64           `bson:"blockIdx"`
-	Score                  float64          `bson:"score"`
-	Beef                   []byte           `bson:"beef"`
-	AncillaryTxids         [][]byte         `bson:"ancillaryTxids"` // Stored as raw bytes
-	AncillaryBeef          []byte           `bson:"ancillaryBeef"`
-	Asset21Inscription     *gasp.Asset21Inscription `bson:"asset21Inscription,omitempty"` // Sub-document, omitempty if nil
+	ID                 string                   `bson:"_id,omitempty"`
+	Outpoint           MongoOutpoint            `bson:"outpoint"`
+	Topic              string                   `bson:"topic"`
+	Script             []byte                   `bson:"script"` // Stored as raw bytes
+	Satoshis           uint64                   `bson:"satoshis"`
+	Spent              bool                     `bson:"spent"`
+	OutputsConsumed    []MongoOutpoint          `bson:"outputsConsumed"`
+	ConsumedBy         []MongoOutpoint          `bson:"consumedBy"`
+	BlockHeight        uint32                   `bson:"blockHeight"`
+	BlockIdx           uint64                   `bson:"blockIdx"`
+	Score              float64                  `bson:"score"`
+	Beef               []byte                   `bson:"beef"`
+	AncillaryTxids     [][]byte                 `bson:"ancillaryTxids"` // Stored as raw bytes
+	AncillaryBeef      []byte                   `bson:"ancillaryBeef"`
+	Asset21Inscription *gasp.Asset21Inscription `bson:"asset21Inscription,omitempty"` // Sub-document, omitempty if nil
 }
 
 // fromEngineOutput converts an engine.Output to MongoOutput.
@@ -87,20 +84,20 @@ func fromEngineOutput(out *engine.Output) MongoOutput {
 	}
 
 	return MongoOutput{
-		ID:              out.Outpoint.String(),
-		Outpoint:        toMongoOutpoint(&out.Outpoint),
-		Topic:           out.Topic,
-		Script:          *out.Script, // Dereference to store []byte
-		Satoshis:        out.Satoshis,
-		Spent:           out.Spent,
-		OutputsConsumed: mopConsumed,
-		ConsumedBy:      mopConsumedBy,
-		BlockHeight:     out.BlockHeight,
-		BlockIdx:        out.BlockIdx,
-		Score:           out.Score,
-		Beef:            out.Beef,
-		AncillaryTxids:  ancillaryTxids,
-		AncillaryBeef:   out.AncillaryBeef,
+		ID:                 out.Outpoint.String(),
+		Outpoint:           toMongoOutpoint(&out.Outpoint),
+		Topic:              out.Topic,
+		Script:             *out.Script, // Dereference to store []byte
+		Satoshis:           out.Satoshis,
+		Spent:              out.Spent,
+		OutputsConsumed:    mopConsumed,
+		ConsumedBy:         mopConsumedBy,
+		BlockHeight:        out.BlockHeight,
+		BlockIdx:           out.BlockIdx,
+		Score:              out.Score,
+		Beef:               out.Beef,
+		AncillaryTxids:     ancillaryTxids,
+		AncillaryBeef:      out.AncillaryBeef,
 		Asset21Inscription: out.Asset21Inscription,
 	}
 }
@@ -109,7 +106,7 @@ func fromEngineOutput(out *engine.Output) MongoOutput {
 func toEngineOutput(mop MongoOutput) *engine.Output {
 	outpoint := fromMongoOutpoint(mop.Outpoint)
 	scriptObj := script.Script(mop.Script) // Convert []byte back to script.Script
-	
+
 	outputsConsumed := make([]*transaction.Outpoint, len(mop.OutputsConsumed))
 	for i, mopc := range mop.OutputsConsumed {
 		outputsConsumed[i] = fromMongoOutpoint(mopc)
@@ -125,33 +122,33 @@ func toEngineOutput(mop MongoOutput) *engine.Output {
 	}
 
 	return &engine.Output{
-		Outpoint:        *outpoint,
-		Topic:           mop.Topic,
-		Script:          &scriptObj, // Take address of the script.Script
-		Satoshis:        mop.Satoshis,
-		Spent:           mop.Spent,
-		OutputsConsumed: outputsConsumed,
-		ConsumedBy:      consumedBy,
-		BlockHeight:     mop.BlockHeight,
-		BlockIdx:        mop.BlockIdx,
-		Score:           mop.Score,
-		Beef:            mop.Beef,
-		AncillaryTxids:  ancillaryTxids,
-		AncillaryBeef:   mop.AncillaryBeef,
+		Outpoint:           *outpoint,
+		Topic:              mop.Topic,
+		Script:             &scriptObj, // Take address of the script.Script
+		Satoshis:           mop.Satoshis,
+		Spent:              mop.Spent,
+		OutputsConsumed:    outputsConsumed,
+		ConsumedBy:         consumedBy,
+		BlockHeight:        mop.BlockHeight,
+		BlockIdx:           mop.BlockIdx,
+		Score:              mop.Score,
+		Beef:               mop.Beef,
+		AncillaryTxids:     ancillaryTxids,
+		AncillaryBeef:      mop.AncillaryBeef,
 		Asset21Inscription: mop.Asset21Inscription,
 	}
 }
 
 // MongoStorage implements the engine.Storage interface for MongoDB.
 type MongoStorage struct {
-	client     *mongo.Client
-	database   *mongo.Database
-	outputsCollection *mongo.Collection
+	client                        *mongo.Client
+	database                      *mongo.Database
+	outputsCollection             *mongo.Collection
 	appliedTransactionsCollection *mongo.Collection
-	lastInteractionsCollection *mongo.Collection
+	lastInteractionsCollection    *mongo.Collection
 }
 
-// NewMongoStorage creates a new MongoStorage instance and connects to MongoDB.
+// NewMongoStorage storage init
 func NewMongoStorage(ctx context.Context, mongoURI string) (*MongoStorage, error) {
 	clientOptions := options.Client().ApplyURI(mongoURI)
 	client, err := mongo.Connect(ctx, clientOptions)
@@ -159,7 +156,6 @@ func NewMongoStorage(ctx context.Context, mongoURI string) (*MongoStorage, error
 		return nil, fmt.Errorf("failed to connect to MongoDB: %w", err)
 	}
 
-	// Ping the primary to verify connection
 	ctxTimeout, cancel := context.WithTimeout(ctx, mongoTimeout)
 	defer cancel()
 	err = client.Ping(ctxTimeout, nil)
@@ -172,8 +168,6 @@ func NewMongoStorage(ctx context.Context, mongoURI string) (*MongoStorage, error
 	appliedTxColl := db.Collection(appliedTransactionsCollection)
 	lastInteractionsColl := db.Collection(lastInteractionsCollection)
 
-
-	// Create unique index on outpoint and topic for outputs
 	outputsIndexModel := mongo.IndexModel{
 		Keys:    bson.D{{Key: "outpoint.txid", Value: 1}, {Key: "outpoint.index", Value: 1}, {Key: "topic", Value: 1}},
 		Options: options.Index().SetUnique(true),
@@ -203,13 +197,12 @@ func NewMongoStorage(ctx context.Context, mongoURI string) (*MongoStorage, error
 		return nil, fmt.Errorf("failed to create unique index on last_interactions collection: %w", err)
 	}
 
-
 	return &MongoStorage{
-		client: client,
-		database: db,
-		outputsCollection: outputsColl,
+		client:                        client,
+		database:                      db,
+		outputsCollection:             outputsColl,
 		appliedTransactionsCollection: appliedTxColl,
-		lastInteractionsCollection: lastInteractionsColl,
+		lastInteractionsCollection:    lastInteractionsColl,
 	}, nil
 }
 
@@ -220,7 +213,6 @@ func (ms *MongoStorage) Close(ctx context.Context) error {
 	}
 	return ms.client.Disconnect(ctx)
 }
-
 
 // InsertOutput adds a new output to storage
 func (ms *MongoStorage) InsertOutput(ctx context.Context, utxo *engine.Output) error {
@@ -236,7 +228,7 @@ func (ms *MongoStorage) InsertOutput(ctx context.Context, utxo *engine.Output) e
 }
 
 // FindOutput finds an output from storage
-func (ms *MongoStorage) FindOutput(ctx context.Context, outpoint *transaction.Outpoint, topic *string, spent *bool, includeBEEF bool) (*engine.Output, error) {
+func (ms *MongoStorage) FindOutput(ctx context.Context, outpoint *transaction.Outpoint, topic *string, spent *bool, _ bool) (*engine.Output, error) {
 	filter := bson.M{
 		"outpoint": toMongoOutpoint(outpoint),
 	}
@@ -259,7 +251,7 @@ func (ms *MongoStorage) FindOutput(ctx context.Context, outpoint *transaction.Ou
 }
 
 // FindOutputs finds multiple outputs from storage
-func (ms *MongoStorage) FindOutputs(ctx context.Context, outpoints []*transaction.Outpoint, topic string, spent *bool, includeBEEF bool) ([]*engine.Output, error) {
+func (ms *MongoStorage) FindOutputs(ctx context.Context, outpoints []*transaction.Outpoint, topic string, spent *bool, _ bool) ([]*engine.Output, error) {
 	mongoOutpoints := make([]MongoOutpoint, len(outpoints))
 	for i, op := range outpoints {
 		mongoOutpoints[i] = toMongoOutpoint(op)
@@ -292,7 +284,7 @@ func (ms *MongoStorage) FindOutputs(ctx context.Context, outpoints []*transactio
 }
 
 // FindOutputsForTransaction finds outputs with a matching transaction ID from storage
-func (ms *MongoStorage) FindOutputsForTransaction(ctx context.Context, txid *chainhash.Hash, includeBEEF bool) ([]*engine.Output, error) {
+func (ms *MongoStorage) FindOutputsForTransaction(ctx context.Context, txid *chainhash.Hash, _ bool) ([]*engine.Output, error) {
 	filter := bson.M{
 		"outpoint.txid": txid.CloneBytes(),
 	}
@@ -316,7 +308,7 @@ func (ms *MongoStorage) FindOutputsForTransaction(ctx context.Context, txid *cha
 }
 
 // FindUTXOsForTopic finds current UTXOs that have been admitted into a given topic
-func (ms *MongoStorage) FindUTXOsForTopic(ctx context.Context, topic string, since float64, limit uint32, includeBEEF bool) ([]*engine.Output, error) {
+func (ms *MongoStorage) FindUTXOsForTopic(ctx context.Context, topic string, since float64, limit uint32, _ bool) ([]*engine.Output, error) {
 	filter := bson.M{
 		"topic": topic,
 		"spent": false,
@@ -369,7 +361,7 @@ func (ms *MongoStorage) MarkUTXOsAsSpent(ctx context.Context, outpoints []*trans
 	}
 	update := bson.M{
 		"$set": bson.M{
-			"spent": true,
+			"spent":   true,
 			"spentBy": spendTxid.CloneBytes(),
 		},
 	}
@@ -487,7 +479,7 @@ func (ms *MongoStorage) UpdateLastInteraction(ctx context.Context, host, topic s
 // GetLastInteraction retrieves the last interaction score for a given host and topic
 func (ms *MongoStorage) GetLastInteraction(ctx context.Context, host, topic string) (float64, error) {
 	filter := bson.M{
-		"host": host,
+		"host":  host,
 		"topic": topic,
 	}
 	var result struct {
