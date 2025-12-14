@@ -263,3 +263,73 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ArcIngest'
+
+    IssueAsset21TokenResponse:
+      description: |
+        Token issued successfully.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              assetId:
+                type: string
+            required:
+              - assetId
+
+    MintAsset21TokenResponse:
+      description: |
+        Tokens minted successfully.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              txid:
+                type: string
+            required:
+              - txid
+
+    BurnAsset21TokenResponse:
+      description: |
+        Tokens burned successfully.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              txid:
+                type: string
+            required:
+              - txid
+
+    GetAsset21TokenInfoResponse:
+      description: |
+        Token information retrieved successfully.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              assetId:
+                type: string
+              symbol:
+                type: string
+              issuerPubKey:
+                type: string
+              redeemAddress:
+                type: string
+              approverPubKey:
+                type: string
+              tokenId:
+                type: string
+              genesisTxId:
+                type: string
+            required:
+              - assetId
+              - symbol
+              - issuerPubKey
+              - redeemAddress
+              - approverPubKey
+              - tokenId
+              - genesisTxId

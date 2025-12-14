@@ -9,15 +9,19 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/bsv-blockchain/go-sdk/chainhash"
 	"github.com/bsv-blockchain/go-sdk/overlay"
 	"github.com/bsv-blockchain/go-sdk/overlay/lookup"
 	"github.com/bsv-blockchain/go-sdk/overlay/topic"
+	primitives "github.com/bsv-blockchain/go-sdk/primitives/ec"
+	"github.com/bsv-blockchain/go-sdk/script"
 	"github.com/bsv-blockchain/go-sdk/spv" // Re-added
 	"github.com/bsv-blockchain/go-sdk/transaction"
 	"github.com/bsv-blockchain/go-sdk/transaction/chaintracker"
+	sighash "github.com/bsv-blockchain/go-sdk/transaction/sighash"
 
 	"github.com/bsv-blockchain/go-overlay-services/pkg/core/advertiser"
 	"github.com/bsv-blockchain/go-overlay-services/pkg/core/gasp"
@@ -65,6 +69,10 @@ type SyncConfiguration struct {
 // OnSteakReady is a callback function that is called when a steak is ready
 type OnSteakReady func(steak *overlay.Steak)
 
+// Asset21StorageProvider interface for checking valid topics
+type Asset21StorageProvider interface {
+}
+
 // LookupResolverProvider is an interface for looking up and resolving blockchain data
 type LookupResolverProvider interface {
 	SLAPTrackers() []string
@@ -89,30 +97,35 @@ type Engine struct {
 	ErrorOnBroadcastFailure bool
 	BroadcastFacilitator    topic.Facilitator
 	LookupResolver          LookupResolverProvider
+	Asset21TopicStorage     Asset21StorageProvider // For checking valid topics
+	OverlayPrivateKey       *primitives.PrivateKey // For cosigning Asset21 transactions
+	Mu                      sync.RWMutex           // Mutex for protecting maps
 	// Logger				  Logger //TODO: Implement Logger Interface
 }
 
 // NewEngine creates and returns a new Engine instance
-func NewEngine(cfg Engine) *Engine {
-	if cfg.SyncConfiguration == nil {
-		cfg.SyncConfiguration = make(map[string]SyncConfiguration)
+func NewEngine(cfg *Engine) *Engine {
+	eng := &Engine{}
+	*eng = *cfg // copy the struct
+	if eng.SyncConfiguration == nil {
+		eng.SyncConfiguration = make(map[string]SyncConfiguration)
 	}
-	if cfg.Managers == nil {
-		cfg.Managers = make(map[string]TopicManager)
+	if eng.Managers == nil {
+		eng.Managers = make(map[string]TopicManager)
 	}
-	if cfg.LookupServices == nil {
-		cfg.LookupServices = make(map[string]LookupService)
+	if eng.LookupServices == nil {
+		eng.LookupServices = make(map[string]LookupService)
 	}
-	if cfg.LookupResolver == nil {
-		cfg.LookupResolver = NewLookupResolver()
+	if eng.LookupResolver == nil {
+		eng.LookupResolver = NewLookupResolver()
 	}
 
-	for name, manager := range cfg.Managers {
-		config := cfg.SyncConfiguration[name]
+	for name, manager := range eng.Managers {
+		config := eng.SyncConfiguration[name]
 
-		if name == "tm_ship" && len(cfg.SHIPTrackers) > 0 && manager != nil && config.Type == SyncConfigurationPeers {
-			combined := make(map[string]struct{}, len(cfg.SHIPTrackers)+len(config.Peers))
-			for _, peer := range cfg.SHIPTrackers {
+		if name == "tm_ship" && len(eng.SHIPTrackers) > 0 && manager != nil && config.Type == SyncConfigurationPeers {
+			combined := make(map[string]struct{}, len(eng.SHIPTrackers)+len(config.Peers))
+			for _, peer := range eng.SHIPTrackers {
 				combined[peer] = struct{}{}
 			}
 			for _, peer := range config.Peers {
@@ -122,10 +135,10 @@ func NewEngine(cfg Engine) *Engine {
 			for peer := range combined {
 				config.Peers = append(config.Peers, peer)
 			}
-			cfg.SyncConfiguration[name] = config
-		} else if name == "tm_slap" && len(cfg.SLAPTrackers) > 0 && manager != nil && config.Type == SyncConfigurationPeers {
-			combined := make(map[string]struct{}, len(cfg.SHIPTrackers)+len(config.Peers))
-			for _, peer := range cfg.SLAPTrackers {
+			eng.SyncConfiguration[name] = config
+		} else if name == "tm_slap" && len(eng.SLAPTrackers) > 0 && manager != nil && config.Type == SyncConfigurationPeers {
+			combined := make(map[string]struct{}, len(eng.SHIPTrackers)+len(config.Peers))
+			for _, peer := range eng.SLAPTrackers {
 				combined[peer] = struct{}{}
 			}
 			for _, peer := range config.Peers {
@@ -135,11 +148,11 @@ func NewEngine(cfg Engine) *Engine {
 			for peer := range combined {
 				config.Peers = append(config.Peers, peer)
 			}
-			cfg.SyncConfiguration[name] = config
+			eng.SyncConfiguration[name] = config
 		}
 	}
 
-	return &cfg
+	return eng
 }
 
 var (
@@ -167,16 +180,20 @@ var (
 	ErrMissingTransaction = errors.New("missing transaction")
 	// ErrNoDocumentationFound is returned when no documentation is found
 	ErrNoDocumentationFound = errors.New("no documentation found")
+	// ErrOnlyOneTopicIsAllowed
+	ErrOnlyOneTopicIsAllowed = errors.New("no documentation found")
 )
 
 // Submit submits a transaction to the overlay service
 func (e *Engine) Submit(ctx context.Context, taggedBEEF overlay.TaggedBEEF, mode SumbitMode, onSteakReady OnSteakReady) (overlay.Steak, error) {
 	start := time.Now()
-	for _, topic := range taggedBEEF.Topics {
-		if _, ok := e.Managers[topic]; !ok {
-			slog.Error("unknown topic in Submit", "topic", topic, "error", ErrUnknownTopic)
-			return nil, ErrUnknownTopic
-		}
+
+	if len(taggedBEEF.Topics) != 1 {
+		return nil, ErrOnlyOneTopicIsAllowed
+	}
+
+	if _, ok := e.Managers[taggedBEEF.Topics[0]]; !ok {
+		return nil, ErrUnknownTopic
 	}
 
 	var tx *transaction.Transaction
@@ -232,7 +249,7 @@ func (e *Engine) Submit(ctx context.Context, taggedBEEF overlay.TaggedBEEF, mode
 			slog.Error("failed to find outputs", "topic", topic, "error", err)
 			return nil, err
 		}
-		for vin := 0; vin < len(outputs); vin++ {
+		for vin := range outputs {
 			output := outputs[vin]
 			if output != nil {
 				previousCoins[uint32(vin)] = &transaction.TransactionOutput{ //nolint:gosec // index bounded by slice length
@@ -276,6 +293,23 @@ func (e *Engine) Submit(ctx context.Context, taggedBEEF overlay.TaggedBEEF, mode
 			ancillaryBeefs[topic] = beefBytes
 		}
 		steak[topic] = &admit
+	}
+
+	// Cosign the transaction for all Asset21 topics
+	if e.OverlayPrivateKey != nil {
+		for _, input := range tx.Inputs {
+			input.UnlockingScriptTemplate = &CosignTemplate{
+				PrivateKey:  e.OverlayPrivateKey,
+				UserScript:  input.UnlockingScript,
+				SigHashFlag: sighash.ForkID | sighash.All | sighash.AnyOneCanPay,
+			}
+		}
+		if err := tx.Sign(); err != nil {
+			slog.Error("failed to cosign transaction", "error", err)
+			return nil, err
+		}
+	} else {
+		slog.Warn("OverlayPrivateKey not set; skipping cosigning")
 	}
 
 	for _, topic := range taggedBEEF.Topics {
@@ -325,13 +359,10 @@ func (e *Engine) Submit(ctx context.Context, taggedBEEF overlay.TaggedBEEF, mode
 		outputsConsumed := make([]*Output, 0, len(admit.CoinsToRetain))
 		outpointsConsumed := make([]*transaction.Outpoint, 0, len(admit.CoinsToRetain))
 		for vin, output := range topicInputs[topic] {
-			for _, coin := range admit.CoinsToRetain {
-				if vin == coin {
-					outputsConsumed = append(outputsConsumed, output)
-					outpointsConsumed = append(outpointsConsumed, &output.Outpoint)
-					delete(topicInputs[topic], vin)
-					break
-				}
+			if slices.Contains(admit.CoinsToRetain, vin) {
+				outputsConsumed = append(outputsConsumed, output)
+				outpointsConsumed = append(outpointsConsumed, &output.Outpoint)
+				delete(topicInputs[topic], vin)
 			}
 		}
 
@@ -362,13 +393,11 @@ func (e *Engine) Submit(ctx context.Context, taggedBEEF overlay.TaggedBEEF, mode
 			}
 
 			// If the topic is asset21, parse the inscription and populate the Asset21Inscription field
-			if topic == "asset21" {
-				asset21UTXO, err := ParseAsset21Output(tx, vout)
-				if err != nil {
-					slog.Error("failed to parse Asset21 output for 'asset21' topic", "txid", txid, "output_index", vout, "error", err)
-				} else if asset21UTXO != nil {
-					output.Asset21Inscription = &asset21UTXO.Inscription
-				}
+			asset21UTXO, err := ParseAsset21Output(tx, vout)
+			if err != nil {
+				slog.Error("failed to parse Asset21 output for 'asset21' topic", "txid", txid, "output_index", vout, "error", err)
+			} else if asset21UTXO != nil {
+				output.Asset21Inscription = &asset21UTXO.Inscription
 			}
 
 			if tx.MerklePath != nil {
@@ -1045,4 +1074,46 @@ func (e *Engine) GetDocumentationForLookupServiceProvider(provider string) (stri
 		return "", err
 	}
 	return l.GetDocumentation(), nil
+}
+
+// CosignTemplate implements UnlockingScriptTemplate for cosigning Asset21 transactions
+type CosignTemplate struct {
+	PrivateKey  *primitives.PrivateKey
+	UserScript  *script.Script
+	SigHashFlag sighash.Flag
+}
+
+func (c *CosignTemplate) Sign(tx *transaction.Transaction, inputIndex uint32) (*script.Script, error) {
+	sh, err := tx.CalcInputSignatureHash(inputIndex, c.SigHashFlag)
+	if err != nil {
+		return nil, err
+	}
+	sig, err := c.PrivateKey.Sign(sh)
+	if err != nil {
+		return nil, err
+	}
+	sigBuf := make([]byte, 0)
+	sigBuf = append(sigBuf, sig.Serialize()...)
+	sigBuf = append(sigBuf, uint8(c.SigHashFlag))
+
+	var s script.Script
+	if err = s.AppendPushData(sigBuf); err != nil {
+		return nil, err
+	}
+	if c.UserScript != nil {
+		chunks, err := c.UserScript.Chunks()
+		if err != nil {
+			return nil, err
+		}
+		for _, op := range chunks {
+			if err = s.AppendPushData(op.Data); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return &s, nil
+}
+
+func (c *CosignTemplate) EstimateLength(tx *transaction.Transaction, inputIndex uint32) uint32 {
+	return 185 // Estimated length from reference
 }

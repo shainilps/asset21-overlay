@@ -91,3 +91,51 @@ components:
               - txid
               - merklePath
               - blockHeight
+
+    IssueAsset21TokenBody:
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              beefHex:
+                type: string
+                description: 'BEEF-encoded transaction hex for the deploy inscription'
+              assetId:
+                type: string
+                description: 'Asset ID provided by user'
+              symbol:
+                type: string
+                description: 'Token symbol'
+              issuerAddress:
+                type: string
+                description: 'Issuer address for redeeming tokens'
+            required:
+              - beefHex
+              - assetId
+              - symbol
+              - issuerAddress
+
+    MintAsset21TokenBody:
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              beefHex:
+                type: string
+                description: 'BEEF-encoded transaction hex for minting'
+            required:
+              - beefHex
+
+    BurnAsset21TokenBody:
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              beefHex:
+                type: string
+                description: 'BEEF-encoded transaction hex for burning'
+            required:
+              - beefHex

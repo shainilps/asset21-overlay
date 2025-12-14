@@ -1,0 +1,18 @@
+server:
+  app_name: "Asset21 Overlay Service"
+  port: 3000
+  addr: "0.0.0.0"
+  server_header: "Asset21 Service"
+  admin_bearer_token: "super-secret-admin-token"
+  octet_stream_limit: 1073741824
+  connection_read_timeout: 10s
+  arc_api_key:
+  wif: L2xoAYsU8gD9LBMmocjgMDTmFV2X1GtM68b4oAEN3P4DjJen8bdW
+
+mongo:
+  uri: "mongodb://localhost:27017"
+
+arc:
+  token:
+
+wif:

@@ -52,6 +52,9 @@ type Config struct {
 
 	// ARCCallbackToken is the token for authenticating ARC callback requests.
 	ARCCallbackToken string `mapstructure:"arc_callback_token"`
+
+	//Wif
+	Wif string `mapstructure:"wif"`
 }
 
 // DefaultConfig provides a default configuration with reasonable values for local development.
@@ -65,6 +68,7 @@ var DefaultConfig = Config{
 	ConnectionReadTimeout: 10 * time.Second,
 	ARCAPIKey:             "",
 	ARCCallbackToken:      uuid.NewString(),
+	Wif:                   "",
 }
 
 // Option defines a functional option for configuring an HTTP server.
@@ -133,13 +137,21 @@ func WithConfig(cfg Config) Option {
 	}
 }
 
+// WithAsset21Storage sets the asset21 storage for the HTTP server.
+func WithAsset21TopicStorage(storage interface{}) Option {
+	return func(s *HTTP) {
+		s.asset21Storage = storage
+	}
+}
+
 // HTTP represents the HTTP server instance, including configuration,
 // Fiber app instance, middleware stack, and registered request handlers.
 type HTTP struct {
-	cfg        Config                       // cfg holds the server configuration settings.
-	app        *fiber.App                   // app is the Fiber application instance serving HTTP requests.
-	middleware []fiber.Handler              // middleware is a list of Fiber middleware functions to be applied globally.
-	engine     engine.OverlayEngineProvider // engine is a custom implementation of the overlay engine that serves as the main processor for incoming HTTP requests.
+	cfg            Config                       // cfg holds the server configuration settings.
+	app            *fiber.App                   // app is the Fiber application instance serving HTTP requests.
+	middleware     []fiber.Handler              // middleware is a list of Fiber middleware functions to be applied globally.
+	engine         engine.OverlayEngineProvider // engine is a custom implementation of the overlay engine that serves as the main processor for incoming HTTP requests.
+	asset21Storage interface{}                  // asset21Storage is the storage for asset21 tokens.
 }
 
 // SocketAddr builds the address string for binding.
@@ -192,7 +204,9 @@ func New(opts ...Option) *HTTP {
 			ARCCallbackToken: srv.cfg.ARCCallbackToken,
 			AdminBearerToken: srv.cfg.AdminBearerToken,
 			Engine:           srv.engine,
+			Asset21Storage:   srv.asset21Storage,
 			OctetStreamLimit: srv.cfg.OctetStreamLimit,
+			Wif:              srv.cfg.Wif,
 		},
 	)
 

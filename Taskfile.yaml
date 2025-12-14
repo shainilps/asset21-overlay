@@ -40,20 +40,20 @@ tasks:
     cmds:
       - task swagger-doc-gen
       - swagger-cli validate {{.OPENAPI_FILE}}
-      - docker-compose up -d
+      - docker compose up -d
     silent: true
 
   swagger-ui-down:
     desc: Bundle OpenAPI spec and stop Swagger UI containers.
     cmds:
       - task swagger-doc-gen
-      - docker-compose down
+      - docker compose down
     silent: true
 
   swagger-cleanup:
     desc: Remove generated Swagger files and stop running containers if needed.
     cmds:
-      - docker-compose down || true
+      - docker compose down || true
       - rm -f {{.SWAGGER_FILE}}
     silent: true
 

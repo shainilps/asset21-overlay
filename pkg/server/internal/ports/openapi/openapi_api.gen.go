@@ -4,6 +4,7 @@
 package openapi
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 
@@ -43,6 +44,24 @@ type ArcIngestJSONBody struct {
 
 	// Txid Transaction ID in hexadecimal format
 	Txid string `json:"txid"`
+}
+
+// IssueAsset21TokenJSONBody defines parameters for IssueAsset21Token.
+type IssueAsset21TokenJSONBody struct {
+	// AssetId Asset ID provided by user
+	AssetId string `json:"assetId"`
+
+	// Decimals Number of decimals
+	Decimals int `json:"decimals"`
+
+	// IssuerPubKey Issuer public key
+	IssuerPubKey string `json:"issuerPubKey"`
+
+	// RedeemAddress Address for redeeming tokens
+	RedeemAddress string `json:"redeemAddress"`
+
+	// Symbol Token symbol
+	Symbol string `json:"symbol"`
 }
 
 // GetLookupServiceProviderDocumentationParams defines parameters for GetLookupServiceProviderDocumentation.
@@ -106,6 +125,9 @@ type SubmitTransactionParams struct {
 // ArcIngestJSONRequestBody defines body for ArcIngest for application/json ContentType.
 type ArcIngestJSONRequestBody ArcIngestJSONBody
 
+// IssueAsset21TokenJSONRequestBody defines body for IssueAsset21Token for application/json ContentType.
+type IssueAsset21TokenJSONRequestBody IssueAsset21TokenJSONBody
+
 // LookupQuestionJSONRequestBody defines body for LookupQuestion for application/json ContentType.
 type LookupQuestionJSONRequestBody LookupQuestionJSONBody
 
@@ -126,6 +148,18 @@ type ServerInterface interface {
 
 	// (POST /api/v1/arc-ingest)
 	ArcIngest(c *fiber.Ctx) error
+
+	// (POST /api/v1/asset21/burn)
+	BurnAsset21Token(c *fiber.Ctx) error
+
+	// (POST /api/v1/asset21/issue)
+	IssueAsset21Token(c *fiber.Ctx) error
+
+	// (POST /api/v1/asset21/mint)
+	MintAsset21Token(c *fiber.Ctx) error
+
+	// (GET /api/v1/asset21/token/{assetId})
+	GetAsset21TokenInfo(c *fiber.Ctx, assetId string) error
 
 	// (GET /api/v1/getDocumentationForLookupServiceProvider)
 	GetLookupServiceProviderDocumentation(c *fiber.Ctx, params GetLookupServiceProviderDocumentationParams) error
@@ -188,8 +222,6 @@ func (siw *ServerInterfaceWrapper) AdvertisementsSync(c *fiber.Ctx) error {
 // ArcIngest operation middleware
 func (siw *ServerInterfaceWrapper) ArcIngest(c *fiber.Ctx) error {
 
-	c.Context().SetUserValue(BearerAuthScopes, []string{"user"})
-
 	for _, m := range siw.handlerMiddleware {
 		if err := m(c); err != nil {
 			return err
@@ -198,12 +230,64 @@ func (siw *ServerInterfaceWrapper) ArcIngest(c *fiber.Ctx) error {
 	return siw.handler.ArcIngest(c)
 }
 
+// BurnAsset21Token operation middleware
+func (siw *ServerInterfaceWrapper) BurnAsset21Token(c *fiber.Ctx) error {
+
+	for _, m := range siw.handlerMiddleware {
+		if err := m(c); err != nil {
+			return err
+		}
+	}
+	return siw.handler.BurnAsset21Token(c)
+}
+
+// IssueAsset21Token operation middleware
+func (siw *ServerInterfaceWrapper) IssueAsset21Token(c *fiber.Ctx) error {
+
+	for _, m := range siw.handlerMiddleware {
+		if err := m(c); err != nil {
+			return err
+		}
+	}
+	return siw.handler.IssueAsset21Token(c)
+}
+
+// MintAsset21Token operation middleware
+func (siw *ServerInterfaceWrapper) MintAsset21Token(c *fiber.Ctx) error {
+
+	for _, m := range siw.handlerMiddleware {
+		if err := m(c); err != nil {
+			return err
+		}
+	}
+	return siw.handler.MintAsset21Token(c)
+}
+
+// GetAsset21TokenInfo operation middleware
+func (siw *ServerInterfaceWrapper) GetAsset21TokenInfo(c *fiber.Ctx) error {
+
+	var err error
+
+	// ------------- Path parameter "assetId" -------------
+	var assetId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "assetId", c.Params("assetId"), &assetId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Invalid format for parameter assetId: %w", err).Error())
+	}
+
+	for _, m := range siw.handlerMiddleware {
+		if err := m(c); err != nil {
+			return err
+		}
+	}
+	return siw.handler.GetAsset21TokenInfo(c, assetId)
+}
+
 // GetLookupServiceProviderDocumentation operation middleware
 func (siw *ServerInterfaceWrapper) GetLookupServiceProviderDocumentation(c *fiber.Ctx) error {
 
 	var err error
-
-	c.Context().SetUserValue(BearerAuthScopes, []string{"user"})
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params GetLookupServiceProviderDocumentationParams
@@ -240,8 +324,6 @@ func (siw *ServerInterfaceWrapper) GetTopicManagerDocumentation(c *fiber.Ctx) er
 
 	var err error
 
-	c.Context().SetUserValue(BearerAuthScopes, []string{"user"})
-
 	// Parameter object where we will unmarshal all parameters from the context
 	var params GetTopicManagerDocumentationParams
 
@@ -275,8 +357,6 @@ func (siw *ServerInterfaceWrapper) GetTopicManagerDocumentation(c *fiber.Ctx) er
 // ListLookupServiceProviders operation middleware
 func (siw *ServerInterfaceWrapper) ListLookupServiceProviders(c *fiber.Ctx) error {
 
-	c.Context().SetUserValue(BearerAuthScopes, []string{"user"})
-
 	for _, m := range siw.handlerMiddleware {
 		if err := m(c); err != nil {
 			return err
@@ -288,8 +368,6 @@ func (siw *ServerInterfaceWrapper) ListLookupServiceProviders(c *fiber.Ctx) erro
 // ListTopicManagers operation middleware
 func (siw *ServerInterfaceWrapper) ListTopicManagers(c *fiber.Ctx) error {
 
-	c.Context().SetUserValue(BearerAuthScopes, []string{"user"})
-
 	for _, m := range siw.handlerMiddleware {
 		if err := m(c); err != nil {
 			return err
@@ -300,8 +378,6 @@ func (siw *ServerInterfaceWrapper) ListTopicManagers(c *fiber.Ctx) error {
 
 // LookupQuestion operation middleware
 func (siw *ServerInterfaceWrapper) LookupQuestion(c *fiber.Ctx) error {
-
-	c.Context().SetUserValue(BearerAuthScopes, []string{"user"})
 
 	for _, m := range siw.handlerMiddleware {
 		if err := m(c); err != nil {
@@ -315,8 +391,6 @@ func (siw *ServerInterfaceWrapper) LookupQuestion(c *fiber.Ctx) error {
 func (siw *ServerInterfaceWrapper) RequestForeignGASPNode(c *fiber.Ctx) error {
 
 	var err error
-
-	c.Context().SetUserValue(BearerAuthScopes, []string{"user"})
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params RequestForeignGASPNodeParams
@@ -351,8 +425,6 @@ func (siw *ServerInterfaceWrapper) RequestSyncResponse(c *fiber.Ctx) error {
 
 	var err error
 
-	c.Context().SetUserValue(BearerAuthScopes, []string{"user"})
-
 	// Parameter object where we will unmarshal all parameters from the context
 	var params RequestSyncResponseParams
 
@@ -385,8 +457,6 @@ func (siw *ServerInterfaceWrapper) RequestSyncResponse(c *fiber.Ctx) error {
 func (siw *ServerInterfaceWrapper) SubmitTransaction(c *fiber.Ctx) error {
 
 	var err error
-
-	c.Context().SetUserValue(BearerAuthScopes, []string{"user"})
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params SubmitTransactionParams
@@ -445,6 +515,14 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 	router.Post(options.BaseURL+"/api/v1/admin/syncAdvertisements", wrapper.AdvertisementsSync)
 
 	router.Post(options.BaseURL+"/api/v1/arc-ingest", wrapper.ArcIngest)
+
+	router.Post(options.BaseURL+"/api/v1/asset21/burn", wrapper.BurnAsset21Token)
+
+	router.Post(options.BaseURL+"/api/v1/asset21/issue", wrapper.IssueAsset21Token)
+
+	router.Post(options.BaseURL+"/api/v1/asset21/mint", wrapper.MintAsset21Token)
+
+	router.Get(options.BaseURL+"/api/v1/asset21/token/:assetId", wrapper.GetAsset21TokenInfo)
 
 	router.Get(options.BaseURL+"/api/v1/getDocumentationForLookupServiceProvider", wrapper.GetLookupServiceProviderDocumentation)
 

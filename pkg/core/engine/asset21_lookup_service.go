@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/bsv-blockchain/go-sdk/chainhash"
 	"github.com/bsv-blockchain/go-sdk/overlay"
@@ -14,12 +15,14 @@ import (
 // Asset21LookupService is a lookup service for Asset21 tokens.
 type Asset21LookupService struct {
 	storage Storage
+	topic   string
 }
 
 // NewAsset21LookupService creates a new Asset21LookupService.
-func NewAsset21LookupService(storage Storage) *Asset21LookupService {
+func NewAsset21LookupService(storage Storage, topic string) *Asset21LookupService {
 	return &Asset21LookupService{
 		storage: storage,
+		topic:   topic,
 	}
 }
 
@@ -82,8 +85,44 @@ func (s *Asset21LookupService) Lookup(ctx context.Context, question *lookup.Look
 		return nil, fmt.Errorf("failed to find utxos for topic: %w", err)
 	}
 
-	outputs := make([]*lookup.OutputListItem, len(utxos))
-	for i, utxo := range utxos {
+	// Filter by address if provided
+	var addressFilter string
+	if addr, ok := query["address"].(string); ok {
+		addressFilter = addr
+	}
+
+	var filteredUTXOs []*Output
+	for _, utxo := range utxos {
+		if addressFilter != "" {
+			// Parse BEEF to get locking script and derive address
+			_, tx, _, err := transaction.ParseBeef(utxo.Beef)
+			if err != nil || tx == nil {
+				continue // skip invalid
+			}
+			if int(utxo.Outpoint.Index) >= len(tx.Outputs) {
+				continue
+			}
+			output := tx.Outputs[utxo.Outpoint.Index]
+			script := output.LockingScript.ToASM()
+			// For P2PKH, address is derived from pubkey in script
+			// Simple check: if script contains the address (assuming address is hash160)
+			// For simplicity, assume address is provided as string, and check if script contains it
+			// But better: use script parsing to get address
+			// For hackathon, assume address is the pubkey hex or something
+			// Actually, to get address, need to parse script
+			// Assuming P2PKH: OP_DUP OP_HASH160 <hash> OP_EQUALVERIFY OP_CHECKSIG
+			// The address is base58 of <hash>
+			// But to check, perhaps compare the hash
+			// For now, skip complex parsing, assume address is the hash160 hex
+			if !strings.Contains(script, addressFilter) {
+				continue
+			}
+		}
+		filteredUTXOs = append(filteredUTXOs, utxo)
+	}
+
+	outputs := make([]*lookup.OutputListItem, len(filteredUTXOs))
+	for i, utxo := range filteredUTXOs {
 		outputs[i] = &lookup.OutputListItem{
 			Beef:        utxo.Beef,
 			OutputIndex: utxo.Outpoint.Index,
@@ -98,7 +137,11 @@ func (s *Asset21LookupService) Lookup(ctx context.Context, question *lookup.Look
 
 // GetDocumentation returns documentation for the Asset21 lookup service.
 func (s *Asset21LookupService) GetDocumentation() string {
-	return "Looks up Asset21 token information."
+	return `Looks up Asset21 token UTXOs. Query parameters:
+- topic: string (required) - the asset ID
+- since: number (optional) - timestamp to start from
+- limit: number (optional) - max results
+- address: string (optional) - filter by address (hash160 hex)`
 }
 
 // GetMetaData returns metadata for the Asset21 lookup service.

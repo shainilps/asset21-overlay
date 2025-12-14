@@ -15,6 +15,24 @@ type ArcIngestBody struct {
 	Txid string `json:"txid"`
 }
 
+// IssueAsset21TokenBody defines model for IssueAsset21TokenBody.
+type IssueAsset21TokenBody struct {
+	// AssetId Asset ID provided by user
+	AssetId string `json:"assetId"`
+
+	// Decimals Number of decimals
+	Decimals int `json:"decimals"`
+
+	// IssuerPubKey Issuer public key
+	IssuerPubKey string `json:"issuerPubKey"`
+
+	// RedeemAddress Address for redeeming tokens
+	RedeemAddress string `json:"redeemAddress"`
+
+	// Symbol Token symbol
+	Symbol string `json:"symbol"`
+}
+
 // LookupQuestionBody defines model for LookupQuestionBody.
 type LookupQuestionBody struct {
 	// Query Query parameters specific to the service

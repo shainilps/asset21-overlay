@@ -23,19 +23,20 @@ type Output struct {
 
 // Asset21Inscription represents the metadata embedded within an Asset21 token inscription.
 type Asset21Inscription struct {
-	Amount    string `json:"amt"`     // Asset amount
-	Decimal   string `json:"dec"`     // Decimal places
-	TokenID   string `json:"genesis"` // Maps "genesis" from JSON to TokenID
-	Operation string `json:"op"`      // Operation type (e.g., "transfer")
-	Protocol  string `json:"p"`       // Protocol identifier (e.g., "asset-21")
-	Symbol    string `json:"sym"`     // Asset symbol
+	Amount        string `json:"amt"`                     // Asset amount
+	CurrentSupply string `json:"currentSupply,omitempty"` // Current total supply for mint/redeem operations
+	Decimal       string `json:"dec"`                     // Decimal places
+	TokenID       string `json:"genesis"`                 // Maps "genesis" from JSON to TokenID
+	Operation     string `json:"op"`                      // Operation type (e.g., "transfer", "mint", "redeem")
+	Protocol      string `json:"p"`                       // Protocol identifier (e.g., "asset-21")
+	Symbol        string `json:"sym"`                     // Asset symbol
 }
 
 // Asset21UTXO represents an Asset21 Unspent Transaction Output, including its inscription and locking script.
 type Asset21UTXO struct {
-	Output         // Embed existing GASP output fields
-	Inscription    Asset21Inscription `json:"inscription"`
-	LockingScript  []byte             `json:"lockingScript"` // The full locking script of the Asset21 UTXO
+	Output                           // Embed existing GASP output fields
+	Inscription   Asset21Inscription `json:"inscription"`
+	LockingScript []byte             `json:"lockingScript"` // The full locking script of the Asset21 UTXO
 }
 
 // InitialResponse represents the response to an initial GASP request containing a list of UTXOs and timestamp.

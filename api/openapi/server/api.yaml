@@ -30,44 +30,35 @@ paths:
 
   /api/v1/listLookupServiceProviders:
     get:
-      tags:
-        - non-admin
-      operationId: ListLookupServiceProviders
-      security:
-        - bearerAuth:
-            - user
-      responses:
+       tags:
+         - non-admin
+       operationId: ListLookupServiceProviders
+       responses:
         200:
           $ref: '../paths/non_admin/responses.yaml#/components/responses/MetadataResponse'
 
   /api/v1/listTopicManagers:
     get:
-      tags:
-        - non-admin
-      operationId: ListTopicManagers
-      security:
-        - bearerAuth:
-            - user
-      responses:
+       tags:
+         - non-admin
+       operationId: ListTopicManagers
+       responses:
         200:
           $ref: '../paths/non_admin/responses.yaml#/components/responses/MetadataResponse'
 
   /api/v1/getDocumentationForLookupServiceProvider:
     get:
-      tags:
-        - non-admin
-      operationId: GetLookupServiceProviderDocumentation
-      security:
-        - bearerAuth:
-            - user
-      parameters:
+       tags:
+         - non-admin
+       operationId: GetLookupServiceProviderDocumentation
+       parameters:
         - in: query
           name: lookupService
           schema:
             type: string
           required: true
           description: The name of the lookup service provider to retrieve documentation for
-      responses:
+       responses:
         200:
           $ref: '../paths/non_admin/responses.yaml#/components/responses/LookupServiceProviderDocumentationResponse'
         400:
@@ -89,20 +80,17 @@ paths:
 
   /api/v1/getDocumentationForTopicManager:
     get:
-      tags:
-        - non-admin
-      operationId: GetTopicManagerDocumentation
-      security:
-        - bearerAuth:
-            - user
-      parameters:
+       tags:
+         - non-admin
+       operationId: GetTopicManagerDocumentation
+       parameters:
         - in: query
           name: topicManager
           schema:
             type: string
           required: true
           description: The name of the topic manager to retrieve documentation for
-      responses:
+       responses:
         200:
           $ref: '../paths/non_admin/responses.yaml#/components/responses/TopicManagerDocumentationResponse'
         400:
@@ -112,13 +100,10 @@ paths:
 
   /api/v1/submit:
     post:
-      tags:
-        - non-admin
-      operationId: SubmitTransaction
-      security:
-        - bearerAuth:
-            - user
-      parameters:
+       tags:
+         - non-admin
+       operationId: SubmitTransaction
+       parameters:
         - in: header
           name: x-topics
           schema:
@@ -128,10 +113,10 @@ paths:
           required: true
           explode: true
           style: simple
-      requestBody:
+       requestBody:
         required: true
         $ref: '../paths/non_admin/request-bodies.yaml#/components/requestBodies/SubmitTransactionBody'
-      responses:
+       responses:
         200:
           $ref: '../paths/non_admin/responses.yaml#/components/responses/SubmitTransactionResponse'
         400:
@@ -141,25 +126,92 @@ paths:
         409:
           $ref: '#/components/responses/RequestTimeoutResponse'
 
+  /api/v1/asset21/issue:
+    post:
+       tags:
+         - non-admin
+       operationId: IssueAsset21Token
+       requestBody:
+        required: true
+        $ref: '../paths/non_admin/request-bodies.yaml#/components/requestBodies/IssueAsset21TokenBody'
+       responses:
+        200:
+          $ref: '../paths/non_admin/responses.yaml#/components/responses/IssueAsset21TokenResponse'
+        400:
+          $ref: '#/components/responses/BadRequestResponse'
+        500:
+          $ref: '#/components/responses/InternalServerErrorResponse'
+
+  /api/v1/asset21/mint:
+    post:
+       tags:
+         - non-admin
+       operationId: MintAsset21Token
+       requestBody:
+        required: true
+        $ref: '../paths/non_admin/request-bodies.yaml#/components/requestBodies/MintAsset21TokenBody'
+       responses:
+        200:
+          $ref: '../paths/non_admin/responses.yaml#/components/responses/MintAsset21TokenResponse'
+        400:
+          $ref: '#/components/responses/BadRequestResponse'
+        500:
+          $ref: '#/components/responses/InternalServerErrorResponse'
+
+  /api/v1/asset21/burn:
+    post:
+       tags:
+         - non-admin
+       operationId: BurnAsset21Token
+       requestBody:
+        required: true
+        $ref: '../paths/non_admin/request-bodies.yaml#/components/requestBodies/BurnAsset21TokenBody'
+       responses:
+        200:
+          $ref: '../paths/non_admin/responses.yaml#/components/responses/BurnAsset21TokenResponse'
+        400:
+          $ref: '#/components/responses/BadRequestResponse'
+        500:
+          $ref: '#/components/responses/InternalServerErrorResponse'
+
+  /api/v1/asset21/token/{assetId}:
+    get:
+       tags:
+         - non-admin
+       operationId: GetAsset21TokenInfo
+       parameters:
+        - in: path
+          name: assetId
+          schema:
+            type: string
+          required: true
+          description: The asset ID of the token
+       responses:
+        200:
+          $ref: '../paths/non_admin/responses.yaml#/components/responses/GetAsset21TokenInfoResponse'
+        400:
+          $ref: '#/components/responses/BadRequestResponse'
+        404:
+          $ref: '#/components/responses/NotFoundResponse'
+        500:
+          $ref: '#/components/responses/InternalServerErrorResponse'
+
   /api/v1/requestSyncResponse:
     post:
-      tags:
-        - non-admin
-      operationId: RequestSyncResponse
-      security:
-        - bearerAuth:
-            - user
-      parameters:
+       tags:
+         - non-admin
+       operationId: RequestSyncResponse
+       parameters:
         - in: header
           name: X-BSV-Topic
           schema:
             type: string
           required: true
           description: Topic identifier for the sync response request
-      requestBody:
+       requestBody:
         required: true
         $ref: '../paths/non_admin/request-bodies.yaml#/components/requestBodies/RequestSyncResponseBody'
-      responses:
+       responses:
         200:
           $ref: '../paths/non_admin/responses.yaml#/components/responses/RequestSyncResResponse'
         400:
@@ -169,22 +221,19 @@ paths:
 
   /api/v1/requestForeignGASPNode:
     post:
-      tags:
-        - non-admin
-      operationId: RequestForeignGASPNode
-      security:
-        - bearerAuth:
-            - user
-      parameters:
+       tags:
+         - non-admin
+       operationId: RequestForeignGASPNode
+       parameters:
         - in: header
           name: X-BSV-Topic
           schema:
             type: string
           required: true
-      requestBody:
+       requestBody:
         required: true
         $ref: '../paths/non_admin/request-bodies.yaml#/components/requestBodies/RequestForeignGASPNodeBody'
-      responses:
+       responses:
         200:
           $ref: '../paths/non_admin/responses.yaml#/components/responses/RequestForeignGASPNodeResponse'
         400:
@@ -194,16 +243,13 @@ paths:
 
   /api/v1/lookup:
     post:
-      tags:
-        - non-admin
-      operationId: LookupQuestion
-      security:
-        - bearerAuth:
-            - user
-      requestBody:
+       tags:
+         - non-admin
+       operationId: LookupQuestion
+       requestBody:
         required: true
         $ref: '../paths/non_admin/request-bodies.yaml#/components/requestBodies/LookupQuestionBody'
-      responses:
+       responses:
         200:
           $ref: '../paths/non_admin/responses.yaml#/components/responses/LookupQuestionResponse'
         400:
@@ -213,16 +259,13 @@ paths:
 
   /api/v1/arc-ingest:
     post:
-      tags:
-        - non-admin
-      operationId: ArcIngest
-      security:
-        - bearerAuth:
-            - user
-      requestBody:
+       tags:
+         - non-admin
+       operationId: ArcIngest
+       requestBody:
         required: true
         $ref: '../paths/non_admin/request-bodies.yaml#/components/requestBodies/ArcIngestBody'
-      responses:
+       responses:
         200:
           $ref: '../paths/non_admin/responses.yaml#/components/responses/ArcIngestResponse'
         400:

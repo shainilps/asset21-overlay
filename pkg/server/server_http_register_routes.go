@@ -18,6 +18,7 @@ var DefaultRegisterRoutesConfig = RegisterRoutesConfig{
 	ARCCallbackToken: uuid.NewString(),
 	AdminBearerToken: uuid.NewString(),
 	Engine:           adapters.NewNoopEngineProvider(),
+	Asset21Storage:   nil,
 	OctetStreamLimit: middleware.ReadBodyLimit1GB,
 }
 
@@ -36,9 +37,18 @@ type RegisterRoutesConfig struct {
 	// as the main processor for incoming HTTP requests.
 	Engine engine.OverlayEngineProvider
 
+	// Asset21Storage is the storage for asset21 tokens.
+	Asset21Storage interface{}
+
+	// ApproverPubKeyHex is the public key hex for the overlay approver.
+	ApproverPubKeyHex string
+
 	// OctetStreamLimit defines the maximum size (in bytes) for reading applicaction/octet-stream
 	// request bodies. By default, it is set to 1GB to protect against excessively large payloads.
 	OctetStreamLimit int64
+
+	//wif
+	Wif string
 }
 
 // RegisterRoutesWithErrorHandler wraps RegisterRoutes by injecting a predefined error handler
@@ -78,7 +88,7 @@ func RegisterRoutes(app *fiber.App, cfg *RegisterRoutesConfig) *fiber.App {
 		APIKey:        cfg.ARCAPIKey,
 		CallbackToken: cfg.ARCCallbackToken,
 		Scheme:        "Bearer ",
-	})
+	}, cfg.Asset21Storage, cfg.ApproverPubKeyHex)
 
 	openapi.RegisterHandlersWithOptions(app, registry, openapi.FiberServerOptions{
 		HandlerMiddleware: []fiber.Handler{

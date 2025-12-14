@@ -112,6 +112,27 @@ type UTXOItem struct {
 // ArcIngestResponse defines model for ArcIngestResponse.
 type ArcIngestResponse = ArcIngest
 
+// BurnAsset21TokenResponse defines model for BurnAsset21TokenResponse.
+type BurnAsset21TokenResponse struct {
+	Txid string `json:"txid"`
+}
+
+// GetAsset21TokenInfoResponse defines model for GetAsset21TokenInfoResponse.
+type GetAsset21TokenInfoResponse struct {
+	ApproverPubKey string `json:"approverPubKey"`
+	AssetId        string `json:"assetId"`
+	GenesisTxId    string `json:"genesisTxId"`
+	IssuerPubKey   string `json:"issuerPubKey"`
+	RedeemAddress  string `json:"redeemAddress"`
+	Symbol         string `json:"symbol"`
+	TokenId        string `json:"tokenId"`
+}
+
+// IssueAsset21TokenResponse defines model for IssueAsset21TokenResponse.
+type IssueAsset21TokenResponse struct {
+	Txid string `json:"txid"`
+}
+
 // LookupQuestionResponse defines model for LookupQuestionResponse.
 type LookupQuestionResponse = LookupAnswer
 
@@ -120,6 +141,11 @@ type LookupServiceProviderDocumentationResponse = LookupServiceDocumentation
 
 // MetadataResponse defines model for MetadataResponse.
 type MetadataResponse = Metadata
+
+// MintAsset21TokenResponse defines model for MintAsset21TokenResponse.
+type MintAsset21TokenResponse struct {
+	Txid string `json:"txid"`
+}
 
 // RequestForeignGASPNodeResponse A GASP node representation from the overlay engine
 type RequestForeignGASPNodeResponse = GASPNode

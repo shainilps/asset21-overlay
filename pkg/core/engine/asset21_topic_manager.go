@@ -17,17 +17,17 @@ type Asset21TopicManager struct {
 	ExpectedProtocol  string
 	ExpectedOperation string
 	ExpectedSymbol    string
-	ExpectedTokenID   string
+	ExpectedGenesis   string
 }
 
 // NewAsset21TopicManager creates a new instance of Asset21TopicManager.
-func NewAsset21TopicManager(approverPubKeyHex, expectedProtocol, expectedOperation, expectedSymbol, expectedTokenID string) *Asset21TopicManager {
+func NewAsset21TopicManager(approverPubKeyHex, expectedProtocol, expectedOperation, expectedSymbol, expectedGenesis string) *Asset21TopicManager {
 	return &Asset21TopicManager{
 		ApproverPubKeyHex: approverPubKeyHex,
 		ExpectedProtocol:  expectedProtocol,
 		ExpectedOperation: expectedOperation,
 		ExpectedSymbol:    expectedSymbol,
-		ExpectedTokenID:   expectedTokenID,
+		ExpectedGenesis:   expectedGenesis,
 	}
 }
 
@@ -61,10 +61,8 @@ func (atm *Asset21TopicManager) IdentifyAdmissibleOutputs(ctx context.Context, b
 
 		// Validate the parsed Asset21UTXO
 		err = ValidateAsset21UTXO(asset21UTXO,
-			atm.ExpectedProtocol,
-			atm.ExpectedOperation,
 			atm.ExpectedSymbol,
-			atm.ExpectedTokenID,
+			atm.ExpectedGenesis,
 			atm.ApproverPubKeyHex,
 		)
 		if err != nil {
@@ -76,18 +74,18 @@ func (atm *Asset21TopicManager) IdentifyAdmissibleOutputs(ctx context.Context, b
 		admittance.OutputsToAdmit = append(admittance.OutputsToAdmit, i)
 	}
 
-	// For inputs (previousCoins), we would typically check if they are also valid Asset21 coins
-	// and if they are being correctly spent according to Asset21 rules.
-	// For this initial implementation, we'll assume any input coins that are Asset21 are "retained"
-	// for the purpose of demonstrating the flow, but full validation of inputs
-	// (e.g., matching genesis, amount checks, etc.) would be more complex.
-	// The previousCoins map contains original transaction outputs for the inputs being spent.
-	// We need to parse these `previousCoins` as Asset21UTXOs and validate them.
-	for idx := range previousCoins {
-		// As a placeholder, we'll just retain all previous coins assuming they were valid Asset21 coins
-		// in the previous state. A more robust solution would involve fetching the original transaction
-		// containing `prevOutput` to properly parse it as an Asset21UTXO and validate it.
-		// For now, simply adding to CoinsToRetain.
+	// For inputs (previousCoins), validate they are valid Asset21 coins for redeems/transfers
+	// For mints, inputs may not be asset coins (e.g., funding inputs)
+	for idx, prevOutput := range previousCoins {
+		if prevOutput == nil {
+			continue
+		}
+		// Parse the previous output as potential Asset21
+		// Note: previousCoins are transaction.TransactionOutput, not full tx, so can't parse inscription directly
+		// For full validation, would need to fetch the full previous tx from storage
+		// TODO: Implement supply validation by querying storage for previous UTXOs and validating currentSupply
+		// For redeems, ensure amount <= available in inputs
+		// For now, retain all inputs as valid
 		admittance.CoinsToRetain = append(admittance.CoinsToRetain, idx)
 	}
 
@@ -117,4 +115,3 @@ func (atm *Asset21TopicManager) GetMetaData() *overlay.MetaData {
 		Version:     "1.0.0",
 	}
 }
-

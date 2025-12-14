@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/bsv-blockchain/go-overlay-services/pkg/core/gasp"
 	"github.com/bsv-blockchain/go-sdk/script"
 	"github.com/bsv-blockchain/go-sdk/transaction"
-	"github.com/bsv-blockchain/go-overlay-services/pkg/core/gasp"
 )
 
 const (
@@ -105,19 +105,26 @@ func ParseAsset21Output(tx *transaction.Transaction, outputIndex uint32) (*gasp.
 // It checks the inscription fields and the structure of the locking script.
 // Parameters like expectedProtocol, expectedOperation, etc., would typically come from
 // a system configuration for the specific Asset21 token.
-func ValidateAsset21UTXO(utxo *gasp.Asset21UTXO, expectedProtocol, expectedOperation, expectedSymbol, expectedTokenID, approverPubKeyHex string) error {
+func ValidateAsset21UTXO(utxo *gasp.Asset21UTXO, expectedSymbol, expectedTokenID, approverPubKeyHex string) error {
 	if utxo == nil {
 		return errors.New("asset21 UTXO cannot be nil")
 	}
 
 	// 1. Inscription Validation
-	if utxo.Inscription.Protocol != expectedProtocol {
-		return fmt.Errorf("inscription protocol mismatch: expected %s, got %s", expectedProtocol, utxo.Inscription.Protocol)
+	if utxo.Inscription.Protocol != "asset-21" {
+		return fmt.Errorf("inscription protocol mismatch: expected asset-21, got %s", utxo.Inscription.Protocol)
 	}
-	if utxo.Inscription.Operation != expectedOperation {
-		return fmt.Errorf("inscription operation mismatch: expected %s, got %s", expectedOperation, utxo.Inscription.Operation)
+	validOps := []string{"transfer", "deploy", "mint", "redeem"}
+	opValid := false
+	for _, op := range validOps {
+		if utxo.Inscription.Operation == op {
+			opValid = true
+			break
+		}
 	}
-	// Check if Amount is a positive integer (simplified for now, can use big.Int later if needed)
+	if !opValid {
+		return fmt.Errorf("inscription operation invalid: got %s", utxo.Inscription.Operation)
+	}
 	amount, err := strconv.ParseUint(utxo.Inscription.Amount, 10, 64)
 	if err != nil || amount == 0 {
 		return errors.New("inscription amount must be a positive integer")
@@ -128,6 +135,12 @@ func ValidateAsset21UTXO(utxo *gasp.Asset21UTXO, expectedProtocol, expectedOpera
 	if utxo.Inscription.TokenID != expectedTokenID {
 		return fmt.Errorf("inscription token ID mismatch: expected %s, got %s", expectedTokenID, utxo.Inscription.TokenID)
 	}
+	// Basic supply validation: for mint/redeem, currentSupply should be present
+	if (utxo.Inscription.Operation == "mint" || utxo.Inscription.Operation == "redeem") && utxo.Inscription.CurrentSupply == "" {
+		return errors.New("currentSupply required for mint/redeem operations")
+	}
+	// TODO: Full supply validation requires querying previous UTXOs from storage to verify currentSupply = previous + amount for mint, - for redeem
+	// This would require modifying TopicManager interface to include storage access or validating at a higher level
 
 	// 2. Locking Script Validation
 	lockingScriptObj := script.Script(utxo.LockingScript)

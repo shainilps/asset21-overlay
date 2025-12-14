@@ -2,25 +2,25 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"log"
 
+	"github.com/bsv-blockchain/go-overlay-services/pkg/core/asset21"
 	"github.com/bsv-blockchain/go-overlay-services/pkg/core/engine"
 	"github.com/bsv-blockchain/go-overlay-services/pkg/server"
 	"github.com/bsv-blockchain/go-overlay-services/pkg/server/config"
 	"github.com/bsv-blockchain/go-overlay-services/pkg/storage/mongodb"
+	primitives "github.com/bsv-blockchain/go-sdk/primitives/ec"
 	"github.com/spf13/viper"
 )
 
-// Asset21Config holds configuration for a specific Asset21 token symbol.
-type Asset21Config struct {
-	ApproverPubKeyHex string `json:"approverPubKeyHex"`
-	ExpectedProtocol  string `json:"expectedProtocol"`
-	ExpectedOperation string `json:"expectedOperation"`
-	ExpectedSymbol    string `json:"expectedSymbol"`
-	ExpectedTokenID   string `json:"expectedTokenID"`
-}
-
 func main() {
+
+	cfg, err := config.LoadFromPath("app-config.yaml", "OVERLAY")
+	if err != nil {
+		log.Fatalf("Failed to load config: %v", err)
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -42,72 +42,50 @@ func main() {
 	}()
 	log.Println("MongoDB storage initialized and connected.")
 
-	//assetid: every topic is new assetid (created while issuing)
-	asset21Tokens := map[string]Asset21Config{
-		"T2056": {
-			ApproverPubKeyHex: "034ddd5b89fd8b87ff1152a353dbe7ae79ab0320de63c1228d9558af00e115107e",
-			ExpectedProtocol:  "asset-21",
-			ExpectedOperation: "transfer",
-			ExpectedSymbol:    "T2056",
-			ExpectedTokenID:   "8668cb38ec83847b7d04694aac32b126dfdc450416a3e3c8e5c7f271e2092a9c_0",
-		},
+	asset21TopicStorage, err := asset21.NewAsset21Storage(ctx, mongoURI)
+	if err != nil {
+		log.Fatalf("Failed to initialize Asset21 storage: %v", err)
+	}
+	defer func() {
+		if err := asset21TopicStorage.Close(ctx); err != nil {
+			log.Printf("Error closing Asset21 storage: %v\n", err)
+		}
+	}()
+	log.Println("Asset21 storage initialized.")
+
+	topics, err := asset21TopicStorage.GetAllTokenRecords(ctx)
+	if err != nil {
+		log.Printf("failed to get the topic managers: %v", err)
 	}
 
-	asset21LookupService := engine.NewAsset21LookupService(mongoStorage)
+	lookupServices := make(map[string]engine.LookupService)
+	topicmanagers := make(map[string]engine.TopicManager)
+
+	privkey, err := primitives.PrivateKeyFromWif(cfg.Wif)
+	if err != nil {
+		log.Fatal("wif error:", err)
+	}
+
+	for _, topic := range topics {
+		lookupServices[topic.AssetID] = engine.NewAsset21LookupService(mongoStorage, topic.AssetID)
+		topicmanagers[topic.AssetID] = engine.NewAsset21TopicManager(hex.EncodeToString(privkey.PubKey().Compressed()), "asset-21", "transfer", topic.Symbol, topic.GenesisTxID)
+	}
 
 	engineCfg := engine.Engine{
-		Storage:      mongoStorage,
-		ChainTracker: nil,
-		Managers:     make(map[string]engine.TopicManager),
-		LookupServices: map[string]engine.LookupService{
-			"asset21": asset21LookupService,
-		},
+		Storage:             mongoStorage,
+		ChainTracker:        nil,
+		Managers:            topicmanagers,
+		LookupServices:      lookupServices,
+		Asset21TopicStorage: asset21TopicStorage,
+		OverlayPrivateKey:   privkey,
 	}
 
-	for symbol, config := range asset21Tokens {
+	eng := engine.NewEngine(&engineCfg)
 
-		atm := engine.NewAsset21TopicManager(
-			config.ApproverPubKeyHex,
-			config.ExpectedProtocol,
-			config.ExpectedOperation,
-			config.ExpectedSymbol,
-			config.ExpectedTokenID,
-		)
-		engineCfg.Managers[symbol] = atm
-		log.Printf("Registered Asset21 Topic Manager for symbol: %s\n", symbol)
-	}
-
-	eng := engine.NewEngine(engineCfg)
-	log.Println("Engine initialized.")
-
-	log.Println("\n--- Registered Topic Managers ---")
-	managers := eng.ListTopicManagers()
-	if len(managers) == 0 {
-		log.Println("No topic managers registered.")
-	}
-	for name, meta := range managers {
-		log.Printf("Topic: %s, Name: %s, Description: %s, Version: %s\n", name, meta.Name, meta.Description, meta.Version)
-	}
-
-	log.Println("\n--- Registered Lookup Services ---")
-	lookupServices := eng.ListLookupServiceProviders()
-	if len(lookupServices) == 0 {
-		log.Println("No lookup services registered.")
-	}
-	for name, meta := range lookupServices {
-		log.Printf("Service: %s, Name: %s, Description: %s, Version: %s\n", name, meta.Name, meta.Description, meta.Version)
-	}
-
-	// Load server configuration
-	cfg, err := config.LoadFromPath("app-config.yaml", "OVERLAY")
-	if err != nil {
-		log.Fatalf("Failed to load config: %v", err)
-	}
-
-	// Start the HTTP server
 	s := server.New(
 		server.WithEngine(eng),
 		server.WithConfig(cfg),
+		server.WithAsset21TopicStorage(asset21TopicStorage),
 	)
 	log.Printf("Starting server on %s\n", s.SocketAddr())
 	if err := s.ListenAndServe(ctx); err != nil {

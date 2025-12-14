@@ -39,9 +39,6 @@ paths:
       tags:
         - non-admin
       operationId: ListLookupServiceProviders
-      security:
-        - bearerAuth:
-            - user
       responses:
         '200':
           $ref: '#/paths/~1api~1v1~1listTopicManagers/get/responses/200'
@@ -50,9 +47,6 @@ paths:
       tags:
         - non-admin
       operationId: ListTopicManagers
-      security:
-        - bearerAuth:
-            - user
       responses:
         '200':
           description: |
@@ -85,9 +79,6 @@ paths:
       tags:
         - non-admin
       operationId: GetLookupServiceProviderDocumentation
-      security:
-        - bearerAuth:
-            - user
       parameters:
         - in: query
           name: lookupService
@@ -139,9 +130,6 @@ paths:
       tags:
         - non-admin
       operationId: GetTopicManagerDocumentation
-      security:
-        - bearerAuth:
-            - user
       parameters:
         - in: query
           name: topicManager
@@ -172,9 +160,6 @@ paths:
       tags:
         - non-admin
       operationId: SubmitTransaction
-      security:
-        - bearerAuth:
-            - user
       parameters:
         - in: header
           name: x-topics
@@ -244,14 +229,170 @@ paths:
           $ref: '#/components/responses/RequestTimeoutResponse'
         '500':
           $ref: '#/components/responses/InternalServerErrorResponse'
+  /api/v1/asset21/issue:
+    post:
+      tags:
+        - non-admin
+      operationId: IssueAsset21Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                assetId:
+                  type: string
+                  description: Asset ID provided by user
+                symbol:
+                  type: string
+                  description: Token symbol
+                issuerPubKey:
+                  type: string
+                  description: Issuer public key
+                redeemAddress:
+                  type: string
+                  description: Address for redeeming tokens
+                decimals:
+                  type: integer
+                  description: Number of decimals
+              required:
+                - assetId
+                - symbol
+                - issuerPubKey
+                - redeemAddress
+                - decimals
+      responses:
+        '200':
+          description: |
+            Token issued successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  txid:
+                    type: string
+                required:
+                  - txid
+        '400':
+          $ref: '#/components/responses/BadRequestResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerErrorResponse'
+  /api/v1/asset21/mint:
+    post:
+      tags:
+        - non-admin
+      operationId: MintAsset21Token
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+              description: Partially signed transaction bytes for minting
+      responses:
+        '200':
+          description: |
+            Tokens minted successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  txid:
+                    type: string
+                required:
+                  - txid
+        '400':
+          $ref: '#/components/responses/BadRequestResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerErrorResponse'
+  /api/v1/asset21/burn:
+    post:
+      tags:
+        - non-admin
+      operationId: BurnAsset21Token
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+              description: Partially signed transaction bytes for burning
+      responses:
+        '200':
+          description: |
+            Tokens burned successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  txid:
+                    type: string
+                required:
+                  - txid
+        '400':
+          $ref: '#/components/responses/BadRequestResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerErrorResponse'
+  '/api/v1/asset21/token/{assetId}':
+    get:
+      tags:
+        - non-admin
+      operationId: GetAsset21TokenInfo
+      parameters:
+        - in: path
+          name: assetId
+          schema:
+            type: string
+          required: true
+          description: The asset ID of the token
+      responses:
+        '200':
+          description: |
+            Token information retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assetId:
+                    type: string
+                  symbol:
+                    type: string
+                  issuerPubKey:
+                    type: string
+                  redeemAddress:
+                    type: string
+                  approverPubKey:
+                    type: string
+                  tokenId:
+                    type: string
+                  genesisTxId:
+                    type: string
+                required:
+                  - assetId
+                  - symbol
+                  - issuerPubKey
+                  - redeemAddress
+                  - approverPubKey
+                  - tokenId
+                  - genesisTxId
+        '400':
+          $ref: '#/components/responses/BadRequestResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerErrorResponse'
   /api/v1/requestSyncResponse:
     post:
       tags:
         - non-admin
       operationId: RequestSyncResponse
-      security:
-        - bearerAuth:
-            - user
       parameters:
         - in: header
           name: X-BSV-Topic
@@ -270,8 +411,8 @@ paths:
                   type: integer
                   description: The version number of the GASP protocol
                 since:
-                  type: integer
-                  format: uint32
+                  type: number
+                  format: double
                   description: Timestamp or sequence number from which to start synchronization
               required:
                 - version
@@ -305,7 +446,8 @@ paths:
                         - outputIndex
                         - score
                   since:
-                    type: integer
+                    type: number
+                    format: double
                     description: Timestamp or sequence number from which synchronization data was generated
                 required:
                   - UTXOList
@@ -319,9 +461,6 @@ paths:
       tags:
         - non-admin
       operationId: RequestForeignGASPNode
-      security:
-        - bearerAuth:
-            - user
       parameters:
         - in: header
           name: X-BSV-Topic
@@ -406,9 +545,6 @@ paths:
       tags:
         - non-admin
       operationId: LookupQuestion
-      security:
-        - bearerAuth:
-            - user
       requestBody:
         required: true
         content:
@@ -459,6 +595,56 @@ paths:
                   - result
         '400':
           $ref: '#/components/responses/BadRequestResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerErrorResponse'
+  /api/v1/arc-ingest:
+    post:
+      tags:
+        - non-admin
+      operationId: ArcIngest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                txid:
+                  type: string
+                  description: Transaction ID in hexadecimal format
+                merklePath:
+                  type: string
+                  description: Merkle path in hexadecimal format
+                blockHeight:
+                  type: integer
+                  format: uint32
+                  description: Block height where the transaction was included
+              required:
+                - txid
+                - merklePath
+                - blockHeight
+      responses:
+        '200':
+          description: |
+            Merkle proof successfully processed and transaction status updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  message:
+                    type: string
+                    example: 'Transaction with ID:0000000000000000000000000000000000000000000000000000000000000000 successfully ingested.'
+                required:
+                  - status
+                  - message
+        '400':
+          $ref: '#/components/responses/BadRequestResponse'
+        '408':
+          $ref: '#/components/responses/RequestTimeoutResponse'
         '500':
           $ref: '#/components/responses/InternalServerErrorResponse'
 components:

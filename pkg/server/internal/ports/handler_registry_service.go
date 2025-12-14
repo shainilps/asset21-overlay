@@ -3,6 +3,7 @@ package ports
 import (
 	"github.com/gofiber/fiber/v2"
 
+	"github.com/bsv-blockchain/go-overlay-services/pkg/core/asset21"
 	"github.com/bsv-blockchain/go-overlay-services/pkg/core/engine"
 	"github.com/bsv-blockchain/go-overlay-services/pkg/server/internal/app"
 	"github.com/bsv-blockchain/go-overlay-services/pkg/server/internal/ports/decorators"
@@ -22,6 +23,7 @@ type HandlerRegistryService struct {
 	metadataHandler           *MetadataHandler
 	lookupQuestion            *LookupQuestionHandler
 	arcIngest                 decorators.Handler
+	asset21Handler            *Asset21Handler
 }
 
 // ArcIngest implements openapi.ServerInterface.
@@ -79,9 +81,49 @@ func (h *HandlerRegistryService) RequestSyncResponse(c *fiber.Ctx, params openap
 	return h.requestSyncResponse.Handle(c, params)
 }
 
+// IssueAsset21Token method delegates to the asset21 handler.
+func (h *HandlerRegistryService) IssueAsset21Token(c *fiber.Ctx) error {
+	if h.asset21Handler == nil {
+		return c.Status(500).JSON(fiber.Map{"error": "Asset21 not configured"})
+	}
+	return h.asset21Handler.IssueToken(c)
+}
+
+// MintAsset21Token method delegates to the asset21 handler.
+func (h *HandlerRegistryService) MintAsset21Token(c *fiber.Ctx) error {
+	if h.asset21Handler == nil {
+		return c.Status(500).JSON(fiber.Map{"error": "Asset21 not configured"})
+	}
+	return h.asset21Handler.MintToken(c)
+}
+
+// BurnAsset21Token method delegates to the asset21 handler.
+func (h *HandlerRegistryService) BurnAsset21Token(c *fiber.Ctx) error {
+	if h.asset21Handler == nil {
+		return c.Status(500).JSON(fiber.Map{"error": "Asset21 not configured"})
+	}
+	return h.asset21Handler.BurnToken(c)
+}
+
+// GetAsset21TokenInfo method delegates to the asset21 handler.
+func (h *HandlerRegistryService) GetAsset21TokenInfo(c *fiber.Ctx, assetId string) error {
+	if h.asset21Handler == nil {
+		return c.Status(500).JSON(fiber.Map{"error": "Asset21 not configured"})
+	}
+	return h.asset21Handler.GetTokenInfo(c, assetId)
+}
+
 // NewHandlerRegistryService creates and returns a new HandlerRegistryService instance.
 // It initializes all handler implementations with their required dependencies.
-func NewHandlerRegistryService(provider engine.OverlayEngineProvider, cfg *decorators.ARCAuthorizationDecoratorConfig) *HandlerRegistryService {
+func NewHandlerRegistryService(provider engine.OverlayEngineProvider, cfg *decorators.ARCAuthorizationDecoratorConfig, asset21Storage interface{}, approverPubKeyHex string) *HandlerRegistryService {
+	var asset21Service *asset21.Service
+	if asset21Storage != nil {
+		if storage, ok := asset21Storage.(*asset21.Asset21Storage); ok {
+			if eng, ok := provider.(*engine.Engine); ok {
+				asset21Service = asset21.NewService(eng, storage, approverPubKeyHex)
+			}
+		}
+	}
 	return &HandlerRegistryService{
 		lookupDocumentation: NewLookupProviderDocumentationHandler(provider),
 		startGASPSync:       NewStartGASPSyncHandler(provider),
@@ -97,5 +139,6 @@ func NewHandlerRegistryService(provider engine.OverlayEngineProvider, cfg *decor
 		syncAdvertisements:        NewSyncAdvertisementsHandler(provider),
 		requestForeignGASPNode:    NewRequestForeignGASPNodeHandler(provider),
 		requestSyncResponse:       NewRequestSyncResponseHandler(provider),
+		asset21Handler:            NewAsset21Handler(asset21Service),
 	}
 }
